@@ -65,7 +65,7 @@ class BmsParserIntegrationTest {
 
     @Test
     void readsAllEvents() {
-        assertEquals(28, chart.events().size());
+        assertEquals(27, chart.events().size());
     }
 
     @Test
@@ -85,8 +85,10 @@ class BmsParserIntegrationTest {
     }
 
     @Test
-    void readsBothRandomBranches() {
-        assertEquals(2, chart.events().stream().filter(e -> e.measure() == 5).count());
+    void readsOnlyFirstRandomBranch() {
+        assertEquals(List.of(new ChannelEvent(5, "11", 0, 1, 2)),
+                chart.events().stream().filter(e -> e.measure() == 5).toList());
+        assertEquals(List.of(new RandomSelection(42, "#RANDOM 2", 1)), chart.randomSelections());
     }
 
     @Test
