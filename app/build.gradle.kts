@@ -15,4 +15,5 @@ javafx {
 
 application {
     mainClass = "io.github.kl35805.bms2mania.app.Launcher"
+    applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
