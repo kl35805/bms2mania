@@ -1,12 +1,12 @@
 package io.github.kl35805.bms2mania.bms;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,8 +16,7 @@ import java.util.regex.Pattern;
  * 줄 단위로 읽으며, {@code #}으로 시작하지 않는 줄은 주석으로 보고 건너뛴다.
  * 형식이 깨진 줄은 예외를 던지지 않고 {@link ParseWarning}으로 남긴 뒤 다음 줄로 넘어간다.
  * <p>
- * 이 단계에서는 {@code #RANDOM} 같은 제어문을 무시하고 모든 분기의 줄을 읽는다.
- * 분기 선택은 다음 단계에서 따로 처리한다.
+ * 파싱 전에 {@link RandomResolver}로 {@code #RANDOM} 분기를 골라, 선택된 줄만 읽는다.
  */
 public final class BmsParser {
 
@@ -26,11 +25,6 @@ public final class BmsParser {
 
     /** 헤더와 데이터를 나누는 공백. 탭도 허용한다. */
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-
-    /** 이번 단계에서 무시하는 제어문. */
-    private static final Set<String> CONTROL_COMMANDS = Set.of(
-            "RANDOM", "SETRANDOM", "IF", "ELSEIF", "ELSE", "ENDIF", "ENDRANDOM",
-            "SWITCH", "SETSWITCH", "CASE", "SKIP", "DEF", "ENDSW");
 
     private final Map<String, String> headers = new HashMap<>();
     private final Map<Integer, String> wavs = new HashMap<>();
@@ -43,15 +37,23 @@ public final class BmsParser {
     private BmsParser() {
     }
 
-    /** BMS 텍스트 전체를 파싱한다. */
+    /** BMS 텍스트 전체를 파싱한다. {@code #RANDOM}은 항상 1번 분기를 고른다. */
     public static BmsChart parse(String text) {
+        return parse(text, RandomStrategy.FIRST);
+    }
+
+    /** BMS 텍스트 전체를 파싱한다. {@code #RANDOM}은 주어진 규칙으로 고른다. */
+    public static BmsChart parse(String text, RandomStrategy strategy) {
+        RandomResolver.Result resolved = RandomResolver.resolve(text.lines().toList(), strategy);
         BmsParser parser = new BmsParser();
-        List<String> lines = text.lines().toList();
-        for (int i = 0; i < lines.size(); i++) {
-            parser.parseLine(i + 1, lines.get(i));
+        for (RandomResolver.Line line : resolved.lines()) {
+            parser.parseLine(line.number(), line.text());
         }
+        List<ParseWarning> warnings = new ArrayList<>(resolved.warnings());
+        warnings.addAll(parser.warnings);
+        warnings.sort(Comparator.comparingInt(ParseWarning::lineNumber));
         return new BmsChart(parser.headers, parser.wavs, parser.bpms, parser.stops,
-                parser.measureLengths, parser.events, parser.warnings);
+                parser.measureLengths, parser.events, warnings, resolved.selections());
     }
 
     private void parseLine(int lineNumber, String rawLine) {
@@ -114,8 +116,6 @@ public final class BmsParser {
 
         if (name.isEmpty() || !Character.isLetter(name.charAt(0))) {
             warn(lineNumber, line, "알 수 없는 형식");
-        } else if (CONTROL_COMMANDS.contains(name)) {
-            // 이번 단계에서는 제어문을 무시한다
         } else if (isDefinition(name, "WAV")) {
             parseWav(lineNumber, line, name, value);
         } else if (isDefinition(name, "BPM")) {

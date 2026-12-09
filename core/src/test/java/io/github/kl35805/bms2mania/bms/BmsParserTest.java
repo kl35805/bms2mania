@@ -105,15 +105,46 @@ class BmsParserTest {
     }
 
     @Test
-    void ignoresControlCommandsAndReadsAllBranches() {
+    void readsOnlyFirstRandomBranchByDefault() {
         BmsChart chart = parse(
                 "#RANDOM 2",
                 "#IF 1", "#00111:01", "#ENDIF",
                 "#IF 2", "#00112:01", "#ENDIF");
 
-        assertEquals(2, chart.events().size());
+        assertEquals(List.of(new ChannelEvent(1, "11", 0, 1, 1)), chart.events());
+        assertEquals(List.of(new RandomSelection(1, "#RANDOM 2", 1)), chart.randomSelections());
         assertEquals(Map.of(), chart.headers());
         assertEquals(List.of(), chart.warnings());
+    }
+
+    @Test
+    void usesGivenRandomStrategy() {
+        String text = String.join("\n",
+                "#RANDOM 2",
+                "#IF 1", "#00111:01", "#ENDIF",
+                "#IF 2", "#00112:01", "#ENDIF");
+
+        BmsChart chart = BmsParser.parse(text, max -> 2);
+
+        assertEquals(List.of(new ChannelEvent(1, "12", 0, 1, 1)), chart.events());
+    }
+
+    @Test
+    void headersInsideRandomBranchAreConditional() {
+        BmsChart chart = parse(
+                "#RANDOM 2",
+                "#IF 1", "#GENRE First", "#ENDIF",
+                "#IF 2", "#GENRE Second", "#ENDIF");
+
+        assertEquals("First", chart.header("GENRE").orElseThrow());
+    }
+
+    @Test
+    void mergesResolverAndParserWarningsInLineOrder() {
+        BmsChart chart = parse("#00111:010", "#ENDIF", "#00112:010");
+
+        assertEquals(List.of(1, 2, 3),
+                chart.warnings().stream().map(ParseWarning::lineNumber).toList());
     }
 
     @Test
