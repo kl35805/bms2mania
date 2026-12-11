@@ -15,6 +15,7 @@
 | GUI | JavaFX 25 |
 | 빌드 | Gradle (Kotlin DSL, `build.gradle.kts`) |
 | 외부 도구 | ffmpeg — **동봉하지 않음**, 사용자가 설치한 경로를 설정에서 지정 |
+| 대상 클라이언트 | osu! stable. Ranked/Loved 전용 규칙(로마자 메타데이터 등)은 적용하지 않음 |
 | README | 한국어 작성, 내용 확정 후 영어 번역 추가 |
 | 라이선스 | 추후 결정 |
 
