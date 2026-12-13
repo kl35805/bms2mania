@@ -78,21 +78,37 @@ class OsuWriterTest {
     // ---- 빨간선 ----
 
     @Test
-    void writesRedLinePerBpmChange() {
-        OsuWriter.Result result = write("#BPM 120", "#00103:F0"); // 마디 001에서 BPM 240
+    void writesRedLinesUpToLastNoteMeasure() {
+        // 마디 001에서 BPM 240, 노트는 마디 002 → 마디 000~002 시작마다 빨간선
+        OsuWriter.Result result = write("#BPM 120", "#00103:F0", "#00211:01");
 
-        assertEquals(List.of("0,500,4,1,0,100,1,0", "2000,250,4,1,0,100,1,0"),
-                section(result, "TimingPoints"));
+        assertEquals(List.of(
+                "0,500,4,1,0,100,1,0",
+                "2000,250,4,1,0,100,1,0",
+                "3000,250,4,1,0,100,1,0"), section(result, "TimingPoints"));
     }
 
     @Test
-    void keepsLastBpmAtSameMillisecond() {
-        // 마디 001에서 BPM 60000(1박 1ms), 1/16 지점(0.25ms 뒤)에서 다시 BPM 120 → 둘 다 2000ms
+    void keepsShortWarpWithFractionalMillisecond() {
+        // 마디 001에서 BPM 60000(1박 1ms), 1/16 지점(0.25ms 뒤)에서 다시 BPM 120
         OsuWriter.Result result = write("#BPM 120", "#BPM01 60000", "#00108:01",
                 "#00103:00780000000000000000000000000000");
 
-        assertEquals(List.of("0,500,4,1,0,100,1,0", "2000,500,4,1,0,100,1,0"),
-                section(result, "TimingPoints"));
+        assertEquals(List.of(
+                "0,500,4,1,0,100,1,0",
+                "2000,1,4,1,0,100,1,0",
+                "2000.25,500,4,1,0,100,1,8"), section(result, "TimingPoints"));
+    }
+
+    @Test
+    void writesStopAsFreezeAndResume() {
+        // 마디 001 시작에 2000ms 정지
+        OsuWriter.Result result = write("#BPM 120", "#STOP01 192", "#00109:01", "#00111:01");
+
+        assertEquals(List.of(
+                "0,500,4,1,0,100,1,0",
+                "2000,999999999,4,1,0,100,1,0",
+                "4000,500,4,1,0,100,1,8"), section(result, "TimingPoints"));
     }
 
     // ---- 노트 ----
@@ -120,6 +136,15 @@ class OsuWriterTest {
     }
 
     @Test
+    void movesNoteTimeAfterWarp() {
+        // 3박부터 1박을 0.06ms 만에 지나감 → 마디 001 = 1500.06ms, 반올림(1500)은 순간 이동 전이라 1501
+        OsuWriter.Result result = write("#BPM 120", "#BPM01 1000000", "#BPM02 120",
+                "#00008:00000001", "#00108:02", "#00111:01");
+
+        assertEquals(List.of("36,192,1501,1,0,0:0:0:0:"), section(result, "HitObjects"));
+    }
+
+    @Test
     void appliesStopToLaterNotesOnly() {
         // 마디 001 시작에 2000ms 정지: 같은 위치 노트는 정지 전, 다음 마디 노트는 2000ms 뒤
         OsuWriter.Result result = write("#BPM 120", "#STOP01 192", "#00109:01", "#00111:01", "#00211:01");
@@ -131,7 +156,7 @@ class OsuWriterTest {
 
     @Test
     void writesTooShortHoldAsTap() {
-        // BPM 60000: 1마디 4ms, 롱노트 길이 1/16마디 = 0.25ms → 반올림하면 길이 0
+        // BPM 60000: 1마디 4ms, 롱노트 길이 1/16마디 = 0.25ms → 정수 ms로 바꾸면 길이 0
         OsuWriter.Result result = write("#BPM 60000", "#00151:01020000000000000000000000000000");
 
         assertEquals(List.of("36,192,4,1,0,0:0:0:0:"), section(result, "HitObjects"));

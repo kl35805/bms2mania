@@ -7,13 +7,14 @@ import java.util.List;
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.chart.Note;
-import io.github.kl35805.bms2mania.chart.Timing;
+import io.github.kl35805.bms2mania.chart.Position;
 
 /**
  * {@link Chart}를 osu!mania 7K용 .osu 텍스트(v14)로 바꾼다.
  * <p>
- * 기준 클라이언트는 osu! stable이다. 시간은 모두 정수 ms로 반올림한다.
- * BPM 변경은 빨간선(uninherited timing point)으로 쓰고, STOP은 노트 시간에만 반영한다.
+ * 기준 클라이언트는 osu! stable이다. 빨간선(BPM 변경, STOP 정지·재개, 마디 시작)은
+ * {@link TimingPoints}가
+ * 소수 ms로 만들고, 노트 시각은 정수 ms 중 그려지는 위치가 정확한 쪽을 쓴다.
  */
 public final class OsuWriter {
 
@@ -45,6 +46,7 @@ public final class OsuWriter {
     public static Result write(Chart chart) {
         List<String> lines = new ArrayList<>();
         List<ChartWarning> warnings = new ArrayList<>();
+        TimingPoints timingPoints = TimingPoints.of(chart.timing(), lastMeasure(chart.notes()));
 
         lines.add("osu file format v14");
         lines.add("");
@@ -80,41 +82,34 @@ public final class OsuWriter {
         lines.add("[Events]");
         lines.add("");
         lines.add("[TimingPoints]");
-        lines.addAll(timingPoints(chart.timing()));
+        lines.addAll(timingPoints.lines());
         lines.add("");
         lines.add("[HitObjects]");
         for (Note note : chart.notes()) {
-            lines.add(hitObject(note, chart.timing(), warnings));
+            lines.add(hitObject(note, timingPoints, warnings));
         }
 
         return new Result(String.join(NEWLINE, lines) + NEWLINE, warnings);
     }
 
-    /** 빨간선 목록. 반올림한 시각이 같으면 마지막 BPM만 남긴다. */
-    static List<String> timingPoints(Timing timing) {
-        List<String> lines = new ArrayList<>();
-        long lastTime = Long.MIN_VALUE;
-        for (Timing.BpmChange change : timing.bpmChanges()) {
-            long time = Math.round(change.millis());
-            String line = time + "," + decimal(60000 / change.bpm()) + ",4,1,0,100,1,0";
-            if (time == lastTime) {
-                lines.set(lines.size() - 1, line);
-            } else {
-                lines.add(line);
-            }
-            lastTime = time;
+    /** 노트가 있는 마지막 마디 (롱노트는 끝 위치 기준). 노트가 없으면 0. */
+    static int lastMeasure(List<Note> notes) {
+        int last = 0;
+        for (Note note : notes) {
+            Position end = note instanceof Note.Hold hold ? hold.end() : note.position();
+            last = Math.max(last, end.measure());
         }
-        return lines;
+        return last;
     }
 
-    /** 노트 한 줄. 반올림한 롱노트 길이가 0이면 일반 노트로 쓴다. */
-    static String hitObject(Note note, Timing timing, List<ChartWarning> warnings) {
-        long time = Math.round(timing.millisAt(note.position()));
+    /** 노트 한 줄. 정수 ms로 바꾼 롱노트 길이가 0이면 일반 노트로 쓴다. */
+    static String hitObject(Note note, TimingPoints timingPoints, List<ChartWarning> warnings) {
+        long time = timingPoints.noteTime(note.position());
         String head = laneX(note.lane()) + ",192," + time;
         return switch (note) {
             case Note.Tap tap -> head + ",1,0,0:0:0:0:";
             case Note.Hold hold -> {
-                long end = Math.round(timing.millisAt(hold.end()));
+                long end = timingPoints.noteTime(hold.end());
                 if (end <= time) {
                     warnings.add(new ChartWarning(hold.position(), "길이가 1ms보다 짧은 롱노트 (일반 노트로 처리)"));
                     yield head + ",1,0,0:0:0:0:";
