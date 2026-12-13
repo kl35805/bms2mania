@@ -54,6 +54,15 @@ class TimingEngineTest {
         assertEquals(2750, millis(timing, 1, 1, 2), DELTA); // 3박의 절반 = 1.5박
     }
 
+    @Test
+    void measureBeatsFollowsMeasureLength() {
+        Timing timing = timing("#00102:0.75", "#00202:1.5");
+
+        assertEquals(4, timing.measureBeats(0), DELTA);
+        assertEquals(3, timing.measureBeats(1), DELTA);
+        assertEquals(6, timing.measureBeats(2), DELTA);
+    }
+
     // ---- BPM 변경 ----
 
     @Test
