@@ -1,0 +1,84 @@
+package io.github.kl35805.bms2mania.convert;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+
+import io.github.kl35805.bms2mania.bms.BmsChart;
+import io.github.kl35805.bms2mania.bms.BmsFile;
+import io.github.kl35805.bms2mania.bms.BmsParser;
+import io.github.kl35805.bms2mania.bms.ParseWarning;
+import io.github.kl35805.bms2mania.bms.RandomSelection;
+import io.github.kl35805.bms2mania.chart.Chart;
+import io.github.kl35805.bms2mania.chart.ChartWarning;
+import io.github.kl35805.bms2mania.osu.OsuWriter;
+import io.github.kl35805.bms2mania.osu.OszNames;
+import io.github.kl35805.bms2mania.osu.OszWriter;
+
+/**
+ * BMS 파일 하나를 {@code .osz}로 변환한다.
+ * <p>
+ * 파일 읽기 → 파싱 → 채보 해석 → {@code .osu} 작성 → {@code .osz} 묶기 순서로 각 단계를 잇기만 하고,
+ * 실제 처리는 각 단계의 클래스가 맡는다.
+ * <p>
+ * 지금은 음원 없이 {@code .osu}만 넣는 "채보만 변환"만 지원한다. 음원이 없어도 osu! stable에서 플레이할 수 있다.
+ * 음원을 만들 때는 반드시 같은 BMS 파일로 만들어야 한다. 같은 곡의 다른 난이도와 음원을 공유하면
+ * 난이도마다 BPM 변화가 달라 싱크가 어긋날 수 있다.
+ */
+public final class ConversionService {
+
+    private ConversionService() {
+    }
+
+    /**
+     * 변환 결과.
+     *
+     * @param osz              만든 {@code .osz} 파일 경로
+     * @param parseWarnings    파싱 경고 (줄 번호 순서)
+     * @param chartWarnings    채보 해석과 {@code .osu} 작성 경고 (위치 순서)
+     * @param randomSelections {@code #RANDOM}에서 고른 값 (파일에 나온 순서)
+     * @param droppedScratch   버린 스크래치 노트 수
+     */
+    public record Result(Path osz, List<ParseWarning> parseWarnings, List<ChartWarning> chartWarnings,
+            List<RandomSelection> randomSelections, int droppedScratch) {
+
+        public Result {
+            Objects.requireNonNull(osz);
+            parseWarnings = List.copyOf(parseWarnings);
+            chartWarnings = List.copyOf(chartWarnings);
+            randomSelections = List.copyOf(randomSelections);
+        }
+    }
+
+    /**
+     * 음원 없이 채보만 변환한다.
+     * <p>
+     * 출력 폴더가 없으면 만들고, 같은 이름의 {@code .osz}가 있으면 덮어쓴다.
+     *
+     * @param bms       BMS 파일
+     * @param outputDir {@code .osz}를 저장할 폴더
+     */
+    public static Result convertChartOnly(Path bms, Path outputDir) throws IOException {
+        BmsFile file = BmsFile.read(bms);
+        BmsChart parsed = BmsParser.parse(file.text());
+        Chart chart = Chart.from(parsed);
+        OsuWriter.Result osu = OsuWriter.write(chart);
+
+        String version = OsuWriter.UNLISTED;
+        String osuName = OszNames.osuFileName(chart.artist(), chart.title(), version);
+        Path osz = outputDir.resolve(OszNames.oszFileName(chart.artist(), chart.title(), version, file.hash()));
+
+        Files.createDirectories(outputDir);
+        OszWriter.write(osz, List.of(OszWriter.Entry.text(osuName, osu.text())));
+
+        List<ChartWarning> chartWarnings = new ArrayList<>(chart.warnings());
+        chartWarnings.addAll(osu.warnings());
+        chartWarnings.sort(Comparator.comparing(ChartWarning::position));
+
+        return new Result(osz, parsed.warnings(), chartWarnings, parsed.randomSelections(), chart.droppedScratch());
+    }
+}
