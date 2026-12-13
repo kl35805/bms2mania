@@ -36,6 +36,22 @@ gradlew :app:run     # 프로그램 실행
 ./gradlew :app:run
 ```
 
+### 명령줄 변환 (채보만)
+
+음원 없이 `.osu`만 담은 `.osz`를 만듭니다. 개발 중 osu!에서 채보를 확인하는 용도입니다.
+
+```bash
+# Windows
+gradlew :app:installDist
+app\build\install\app\bin\app.bat <BMS 파일> <출력 폴더>
+
+# macOS / Linux
+./gradlew :app:installDist
+./app/build/install/app/bin/app <BMS 파일> <출력 폴더>
+```
+
+Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 변환은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
+
 ## 라이선스
 
 추후 결정
