@@ -82,6 +82,23 @@ class RandomResolverTest {
         assertEquals(List.of(), result.warnings());
     }
 
+    @Test
+    void consecutiveRandomsWithoutEndRandomChooseEachValue() {
+        // 薄雲 [六角形的+]처럼 #ENDRANDOM 없이 #RANDOM 블록이 파일 끝까지 이어지는 경우
+        RandomResolver.Result result = resolve(max -> max,
+                "#RANDOM 2",
+                "#IF 1", "A", "#ENDIF",
+                "#IF 2", "B", "#ENDIF",
+                "#RANDOM 3",
+                "#IF 1", "C", "#ENDIF",
+                "#IF 3", "D", "#ENDIF");
+
+        assertEquals(List.of("B", "D"), kept(result));
+        assertEquals(List.of(new RandomSelection(1, "#RANDOM 2", 2), new RandomSelection(8, "#RANDOM 3", 3)),
+                result.selections());
+        assertEquals(List.of(), result.warnings());
+    }
+
     // ---- #ELSEIF, #ELSE, #SETRANDOM ----
 
     @ParameterizedTest
