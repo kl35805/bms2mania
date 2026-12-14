@@ -39,15 +39,18 @@
 
 ### 3-1. 내장 난이도표
 
-| 표 | 기호 | 등록 URL | 비고 |
+| 표 | 기호 | 받는 경로 | 비고 |
 |---|---|---|---|
-| Satellite | `sl` | `https://stellabms.xyz/sl/table.html` (페이지) | header URL 미확인 |
-| Stella | `st` | `https://stellabms.xyz/st/table.html` (페이지) | header URL 미확인 |
-| Dystopia | `dy` | 페이지 `https://monibms.github.io/Dystopia/dystopia.html`<br>header `./dystopia_header.json` (상대 경로) | data URL이 Google Apps Script(리다이렉트됨) |
-| 제3기 Overjoy | `oj` | header `https://rattoto10.github.io/second_table/overjoy_header.json` | 페이지는 `http://rattoto10.jounin.jp/table_overjoy.html` |
+| Satellite | `sl` | 페이지 `https://stellabms.xyz/sl/table.html`<br>→ header `header.json` → data `score.json` | md5·sha256 |
+| Stella | `st` | 페이지 `https://stellabms.xyz/st/table.html`<br>→ header `header.json` → data `score.json` | md5·sha256 |
+| Dystopia | `dy` | 페이지 `https://monibms.github.io/Dystopia/dystopia.html`<br>→ header `./dystopia_header.json` → data Google Apps Script(리다이렉트) | md5만, `？` 레벨 있음 |
+| Delayjoy | `dl` | 페이지 `https://lets-go-time-hell.github.io/Delay-joy-table/`<br>→ header `header.json` → data Google Apps Script(리다이렉트) | md5만, 레벨에 `dl` 포함 |
+| Overjoy (통합) | `oj` | 구 오버조이·오버조이·제3기 오버조이를 합친 파일 (후속 이슈) | 제3기 header `https://rattoto10.github.io/second_table/overjoy_header.json` |
 
-- 위 URL은 사용자 제공 캡처와 조사 결과를 옮긴 것이다. **실제 응답 내용은 구현 시 확인한다.**
+- 위 경로와 형식은 2026-12-14에 실제 응답으로 확인했다. 상대 경로는 앞 단계 주소를 기준으로 해석한다.
 - 표 기호는 각 표의 header에 있는 `symbol`을 쓰지 않고, 위 표처럼 **알파벳 2글자로 고정**한다.
+- 표 순서는 위 표의 순서(sl → st → dy → dl → oj)이며, Version에 레벨을 적는 순서다.
+- 제1발광(★) 등 위에 없는 표는 의도적으로 넣지 않았다. 필요하면 나중에 추가할 수 있다. (예: Doppelganger [Hi]는 ★23)
 
 ### 3-2. URL 처리
 - header URL을 기준으로 저장한다. data URL은 동기화할 때마다 header의 `data_url` 값을 읽어 계산한다.
@@ -64,7 +67,11 @@
 
 ### 3-4. 채보 매칭
 - 차트 데이터의 `md5`와 `sha256`을 모두 지원한다. 한쪽 값이 비어 있거나 `"null"`인 항목이 있다.
+- 해시 종류는 칸 이름이 아니라 **길이로 판별**한다(32자리 MD5, 64자리 SHA-256). md5 칸에 SHA-256을 적은 표가 있다.
 - 해시는 **디코딩 전 원본 파일 바이트**로 계산한다.
+- 레벨은 문자열로 다룬다(숫자로 와도 문자열, `？` 같은 숫자 아닌 레벨도 있음). 공백은 지운다.
+- Delayjoy는 레벨 앞의 `dl`을 지우고, sub 표 항목과 `保留`·`査定中` 항목은 제외한다.
+- 한 표에 같은 채보가 여러 번 있으면 먼저 나온 항목을 쓴다.
 
 ---
 
@@ -77,8 +84,8 @@
 | Title / TitleUnicode | `TITLE SUBTITLE` 원문 그대로 (공백 구분, 제목에 같은 문자열이 이미 있으면 부제 생략) |
 | Artist / ArtistUnicode | `#ARTIST` 원문 그대로 |
 | Creator | `bms2mania` |
-| Version | 난이도표 레벨. 예: `st12`<br>여러 표에 있으면 `st12 / dy7` (순서: sl → st → dy → oj)<br>어느 표에도 없으면 `Unlisted` |
-| Tags | Version과 같되 슬래시 없이 공백 구분. 예: `st12 dy7`<br>Unlisted면 비움 |
+| Version | 난이도표 레벨. 예: `st12`<br>여러 표에 있으면 `st12 · dy7` (가운뎃점 U+00B7, 순서: sl → st → dy → dl → oj)<br>어느 표에도 없으면 `Unlisted` |
+| Tags | Version과 같되 구분자 없이 공백 구분. 예: `st12 dy7`<br>Unlisted면 비움 |
 | OverallDifficulty | 8 (고정) |
 | HPDrainRate | 7 (고정) |
 | CircleSize | 7 |
@@ -141,10 +148,11 @@
 
 ## 6. 알려진 제약과 추후 과제
 
-- 파일명 해시는 Unlisted 채보에만 붙인다. 난이도표에 있는 채보끼리도 드물게 파일명이 겹칠 수 있다. 문제가 생기면 적용 범위를 넓힌다.
+- 파일명 해시는 Unlisted 채보에만 붙인다. 난이도표에 있는 채보끼리도 이론상 파일명이 겹칠 수 있으나, 보유 BMS 67,507개를 조사한 결과 0쌍이었다(2026-12-14). 문제가 생기면 적용 범위를 넓힌다.
+- Version은 변환 당시의 레벨이다. 변환 뒤 레벨이 바뀌거나 표에 새로 등록돼도 이미 만든 `.osz`는 그대로다. `.osu`를 고치면 osu! 기록(파일 해시 기준)이 끊기므로, osu! 컬렉션으로 최신 레벨을 보여 주는 방법을 MVP 이후 검토한다.
+- 난이도표 항목의 url·url_diff 저장(가지지 않은 채보 받기)은 MVP 이후 후보다.
 - 속도 통일 옵션은 MVP 이후 검토한다.
 - 아주 짧은 간격으로 노트가 놓인 고속 구간(예: U9의 9888 BPM 구간)은 정수 ms 한계로 그려지는 위치가 최대 약 0.08박 어긋난다. 노트마다 빨간선으로 보정하는 방법은 후속 후보다.
 - 일괄 변환, 같은 곡 난이도 묶기, 스크래치 비율 표시, 난이도표 기준 탐색, 변환 이력 추적, osu Songs 폴더로 바로 내보내기는 MVP 이후 후보다.
 - 아래 항목은 구현 단계에서 실제로 확인해야 한다.
   - 무음 샘플로 기본 타격음이 꺼지는지
-  - 각 난이도표 URL의 실제 응답
