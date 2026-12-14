@@ -48,6 +48,11 @@ public final class Timing {
         return measureStartBeats[measure] + position.fraction() * measureBeats[measure];
     }
 
+    /** 마디의 길이(박). 4/4 박자 마디는 4박이고, ch02 배율이 있으면 4박 × 배율이다. */
+    public double measureBeats(int measure) {
+        return measureBeats[measure];
+    }
+
     /** 위치의 시각(ms). 같은 위치의 STOP은 아직 반영하지 않은 시각이다. */
     public double millisAt(Position position) {
         Objects.requireNonNull(position, "position");
