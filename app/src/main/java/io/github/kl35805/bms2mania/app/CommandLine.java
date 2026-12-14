@@ -1,0 +1,70 @@
+package io.github.kl35805.bms2mania.app;
+
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import io.github.kl35805.bms2mania.bms.ParseWarning;
+import io.github.kl35805.bms2mania.bms.RandomSelection;
+import io.github.kl35805.bms2mania.chart.ChartWarning;
+import io.github.kl35805.bms2mania.convert.ConversionService;
+
+/**
+ * 명령줄 실행.
+ * <p>
+ * GUI 없이 BMS 파일 하나를 채보만 변환한다. 결과는 사람이 읽을 수 있게 출력하고,
+ * 성공 여부는 종료 코드로 알린다. 출력 스트림을 인자로 받아 테스트에서 내용을 확인할 수 있다.
+ */
+final class CommandLine {
+
+    /** 변환 성공. */
+    static final int OK = 0;
+    /** 변환 실패 (파일이 없거나 읽고 쓰지 못함). */
+    static final int FAILED = 1;
+    /** 인자가 잘못됨. */
+    static final int USAGE = 2;
+
+    private CommandLine() {
+    }
+
+    /**
+     * 인자 {@code <BMS 파일> <출력 폴더>}로 변환하고 종료 코드를 돌려준다.
+     */
+    static int run(String[] args, PrintStream out, PrintStream err) {
+        if (args.length != 2) {
+            err.println("사용법: bms2mania <BMS 파일> <출력 폴더>");
+            err.println("인자가 없으면 GUI를 실행합니다.");
+            return USAGE;
+        }
+        Path bms = Path.of(args[0]);
+        Path outputDir = Path.of(args[1]);
+        if (!Files.isRegularFile(bms)) {
+            err.println("BMS 파일을 찾을 수 없음: " + bms.toAbsolutePath());
+            return FAILED;
+        }
+
+        ConversionService.Result result;
+        try {
+            result = ConversionService.convertChartOnly(bms, outputDir);
+        } catch (IOException e) {
+            err.println("변환 실패: " + e);
+            return FAILED;
+        }
+
+        out.println("변환 완료: " + result.osz().toAbsolutePath());
+        out.println("버린 스크래치 노트: " + result.droppedScratch() + "개");
+        printList(out, "분기 선택", result.randomSelections().stream().map(RandomSelection::message).toList());
+        printList(out, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());
+        printList(out, "채보 경고", result.chartWarnings().stream().map(ChartWarning::message).toList());
+        return OK;
+    }
+
+    private static void printList(PrintStream out, String title, List<String> messages) {
+        out.println(title + ": " + messages.size() + "개");
+        for (String message : messages) {
+            out.println("  " + message);
+        }
+    }
+}
