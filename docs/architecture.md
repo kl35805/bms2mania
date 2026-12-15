@@ -55,17 +55,19 @@ bms2mania/
 
 기준 패키지: `io.github.kl35805.bms2mania`
 
-| 패키지 | 책임 | 주요 클래스 (안) |
+| 패키지 | 책임 | 주요 클래스 |
 |---|---|---|
-| `bms` | BMS 파일 읽기: 원본 바이트로 해시 계산, 인코딩 판별, 헤더·채널 파싱 | `BmsFile`(바이트·해시·인코딩), `BmsParser`, `BmsChart`(파일 내용 그대로), `RandomResolver` |
-| `chart` | BMS를 형식 중립적인 채보 모델로 해석 | `TimingEngine`(마디 위치 → ms), `NoteExtractor`(레인·롱노트), `Chart`(노트·타이밍·사운드 이벤트) |
-| `osu` | osu 출력 | `OsuBeatmap`, `OsuWriter`, `OszPackager`, `FileNameSanitizer` |
+| `bms` | BMS 파일 읽기: 원본 바이트로 해시 계산, 인코딩 판별, 헤더·채널 파싱 | `BmsFile`(바이트·해시·인코딩), `ChartHash`(MD5·SHA-256), `EncodingDetector`(UTF-8·Shift_JIS·EUC-KR), `RandomResolver`(`#RANDOM` 분기), `BmsParser`, `BmsChart`(파일 내용 그대로) |
+| `chart` | BMS를 형식 중립적인 채보 모델로 해석 | `TimingEngine`(BPM·마디 길이·STOP → `Timing`), `Timing`(위치 → ms), `NoteExtractor`(레인·롱노트), `Note`, `Position`(마디 + 분수 위치), `Chart`(메타데이터·타이밍·노트) |
+| `osu` | osu 출력 | `OsuWriter`(.osu 텍스트), `TimingPoints`(빨간선·노트 시각), `OszWriter`(.osz 묶기), `OszNames`(파일 이름) |
 | `audio` | 키음을 합쳐 단일 음원 생성 | `FfmpegRunner`, `KeysoundLoader`, `Mixer`(배치·choke·정규화), `Mp3Encoder` |
 | `table` | 난이도표 | `TableDownloader`(페이지 → meta → header → data), `HttpTableFetcher`(HTTP·리다이렉트), `TableParser`(JSON), `TableCache`, `TableSync`(실패 시 캐시), `OverjoyTable`(통합 오버조이), `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 · dy7`) |
 | `library` | 폴더 스캔·검색 | `LibraryScanner`, `KeyModeDetector`(7키 판별), `LibraryCache`, `SearchService` |
-| `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`, `ConversionOptions`, `ConversionReport` |
+| `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`(채보만 변환, 결과가 변환 리포트 역할) |
 | `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더, 출력 폴더, ffmpeg 경로) |
 | `common` | 공통 인터페이스 | `ProgressListener`, `Warning` |
+
+`audio`, `library`, `config`, `common`은 아직 구현 전이라 클래스 이름이 계획(안)이다.
 
 ---
 
@@ -135,9 +137,10 @@ bms2mania/
 | GUI | JavaFX + `org.openjfx.javafxplugin` | 25.0.5.1 / 0.1.0 | 적용 |
 | 테스트 | JUnit (BOM) | 6.1.3 | 적용 |
 | JSON (난이도표, 캐시, 설정) | Jackson | 3.3.0 | 적용 |
-| 인코딩 판별 | juniversalchardet | – | 예정 |
+| 인코딩 판별 | 없음 (JDK `Charset`) | – | 적용 |
 | HTTP | JDK 내장 `HttpClient` | – | 적용 |
 
+- 인코딩 판별은 외부 라이브러리 없이 한다. BMS에 쓰이는 인코딩을 UTF-8, Shift_JIS, EUC-KR 셋으로 좁혀서, 엄격하게 디코딩해 보고 직접 고른다.
 - 캐시(스캔 결과, 난이도표)와 설정은 **JSON 파일**로 저장한다. SQLite는 MVP 규모에 필요하지 않다.
 - "예정" 항목의 버전은 의존성을 추가하는 시점에 확인한다.
 
