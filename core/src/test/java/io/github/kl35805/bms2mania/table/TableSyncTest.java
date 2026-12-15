@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -13,6 +14,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import io.github.kl35805.bms2mania.bms.ChartHash;
 
 class TableSyncTest {
 
@@ -101,5 +104,55 @@ class TableSyncTest {
     @Test
     void overjoyIsNotDownloadable(@TempDir Path dir) {
         assertThrows(IllegalArgumentException.class, () -> sync(dir).sync(BuiltInTable.OVERJOY));
+    }
+
+    // ---- 캐시 먼저 불러오기 ----
+
+    @Test
+    void loadUsesCacheWithoutDownloading(@TempDir Path dir) throws IOException {
+        new TableCache(dir).save(BuiltInTable.STELLA, OLD);
+        serve(BuiltInTable.STELLA, NEW_DATA);
+
+        assertEquals(new TableSync.Result(BuiltInTable.STELLA, TableSync.Status.CACHED, OLD, ""),
+                sync(dir).load(BuiltInTable.STELLA));
+    }
+
+    @Test
+    void loadDownloadsMissingTable(@TempDir Path dir) throws IOException {
+        serve(BuiltInTable.STELLA, NEW_DATA);
+
+        assertEquals(TableSync.Status.DOWNLOADED, sync(dir).load(BuiltInTable.STELLA).status());
+        assertEquals(Optional.of(NEW), new TableCache(dir).load(BuiltInTable.STELLA));
+    }
+
+    @Test
+    void loadReplacesBrokenCache(@TempDir Path dir) throws IOException {
+        Files.writeString(new TableCache(dir).file(BuiltInTable.STELLA), "{broken");
+        serve(BuiltInTable.STELLA, NEW_DATA);
+
+        assertEquals(new TableSync.Result(BuiltInTable.STELLA, TableSync.Status.DOWNLOADED, NEW, ""),
+                sync(dir).load(BuiltInTable.STELLA));
+    }
+
+    @Test
+    void loadAllSkipsOverjoy(@TempDir Path dir) {
+        List<BuiltInTable> tables = sync(dir).loadAll().stream().map(TableSync.Result::table).toList();
+
+        assertEquals(List.of(BuiltInTable.SATELLITE, BuiltInTable.STELLA, BuiltInTable.DYSTOPIA, BuiltInTable.DELAYJOY),
+                tables);
+    }
+
+    // ---- 색인 ----
+
+    @Test
+    void indexIncludesResultsAndOverjoy() {
+        TableIndex index = TableSync.index(
+                List.of(new TableSync.Result(BuiltInTable.STELLA, TableSync.Status.CACHED, NEW, "")));
+
+        assertEquals(List.of(new TableLevel(BuiltInTable.STELLA, "8")),
+                index.levels(new ChartHash(MD5, "0".repeat(64))));
+        // The lost (KILLED): 통합 오버조이 7
+        assertEquals(List.of(new TableLevel(BuiltInTable.OVERJOY, "7")),
+                index.levels(new ChartHash("fc01400d9bd6201eda5156034a68600e", "0".repeat(64))));
     }
 }
