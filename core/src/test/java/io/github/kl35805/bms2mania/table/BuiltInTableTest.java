@@ -17,6 +17,12 @@ class BuiltInTableTest {
     }
 
     @Test
+    void onlyOverjoyHasNoPage() {
+        assertEquals(List.of(BuiltInTable.OVERJOY),
+                Arrays.stream(BuiltInTable.values()).filter(table -> table.page().isEmpty()).toList());
+    }
+
+    @Test
     void levelRemovesWhitespace() {
         assertEquals(Optional.of("12"), BuiltInTable.STELLA.level("12"));
         assertEquals(Optional.of("鷺"), BuiltInTable.OVERJOY.level("鷺"));

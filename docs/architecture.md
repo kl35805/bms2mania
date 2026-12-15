@@ -61,7 +61,7 @@ bms2mania/
 | `chart` | BMS를 형식 중립적인 채보 모델로 해석 | `TimingEngine`(마디 위치 → ms), `NoteExtractor`(레인·롱노트), `Chart`(노트·타이밍·사운드 이벤트) |
 | `osu` | osu 출력 | `OsuBeatmap`, `OsuWriter`, `OszPackager`, `FileNameSanitizer` |
 | `audio` | 키음을 합쳐 단일 음원 생성 | `FfmpegRunner`, `KeysoundLoader`, `Mixer`(배치·choke·정규화), `Mp3Encoder` |
-| `table` | 난이도표 | `TableFetcher`(HTTP·리다이렉트·상대 경로), `TableParser`(JSON), `TableCache`, `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 / dy7`) |
+| `table` | 난이도표 | `TableDownloader`(페이지 → meta → header → data), `HttpTableFetcher`(HTTP·리다이렉트), `TableParser`(JSON), `TableCache`, `TableSync`(실패 시 캐시), `OverjoyTable`(통합 오버조이), `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 · dy7`) |
 | `library` | 폴더 스캔·검색 | `LibraryScanner`, `KeyModeDetector`(7키 판별), `LibraryCache`, `SearchService` |
 | `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`, `ConversionOptions`, `ConversionReport` |
 | `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더, 출력 폴더, ffmpeg 경로) |
@@ -81,7 +81,7 @@ bms2mania/
 ├───────────────────────────────┬──────────────────────────┤
 │ 결과 목록 (TableView)          │ 선택한 채보 정보            │
 │ 제목 | 아티스트 | 레벨 | 표 레벨 │ 제목/부제/BPM/노트 수       │
-│ ...                           │ Version 미리보기: st12 / dy7│
+│ ...                           │ Version 미리보기: st12 · dy7│
 │                               │ 인코딩: [자동 ▼]            │
 │                               │ [ 변환 ]                    │
 ├───────────────────────────────┴──────────────────────────┤
@@ -118,7 +118,7 @@ bms2mania/
 │   └── wrapper/                  Gradle Wrapper
 ├── buildSrc/src/main/kotlin/
 │   └── bms2mania.java-conventions.gradle.kts   공통 설정 (JDK 25 toolchain, UTF-8, JUnit)
-├── core/build.gradle.kts         java-library + 공통 설정
+├── core/build.gradle.kts         java-library + 공통 설정, networkTest 작업
 └── app/build.gradle.kts          application + JavaFX 플러그인 + 공통 설정, core 의존
 ```
 
@@ -134,9 +134,9 @@ bms2mania/
 | 빌드 | Gradle (Wrapper) | 9.9.1 | 적용 |
 | GUI | JavaFX + `org.openjfx.javafxplugin` | 25.0.5.1 / 0.1.0 | 적용 |
 | 테스트 | JUnit (BOM) | 6.1.3 | 적용 |
-| JSON (난이도표, 캐시, 설정) | Jackson | – | 예정 |
+| JSON (난이도표, 캐시, 설정) | Jackson | 3.3.0 | 적용 |
 | 인코딩 판별 | juniversalchardet | – | 예정 |
-| HTTP | JDK 내장 `HttpClient` | – | 예정 |
+| HTTP | JDK 내장 `HttpClient` | – | 적용 |
 
 - 캐시(스캔 결과, 난이도표)와 설정은 **JSON 파일**로 저장한다. SQLite는 MVP 규모에 필요하지 않다.
 - "예정" 항목의 버전은 의존성을 추가하는 시점에 확인한다.
