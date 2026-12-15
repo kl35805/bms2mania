@@ -45,12 +45,16 @@
 | Stella | `st` | 페이지 `https://stellabms.xyz/st/table.html`<br>→ header `header.json` → data `score.json` | md5·sha256 |
 | Dystopia | `dy` | 페이지 `https://monibms.github.io/Dystopia/dystopia.html`<br>→ header `./dystopia_header.json` → data Google Apps Script(리다이렉트) | md5만, `？` 레벨 있음 |
 | Delayjoy | `dl` | 페이지 `https://lets-go-time-hell.github.io/Delay-joy-table/`<br>→ header `header.json` → data Google Apps Script(리다이렉트) | md5만, 레벨에 `dl` 포함 |
-| Overjoy (통합) | `oj` | 구 오버조이·오버조이·제3기 오버조이를 합친 파일 (후속 이슈) | 제3기 header `https://rattoto10.github.io/second_table/overjoy_header.json` |
+| Overjoy (통합) | `oj` | 레포에 포함한 파일 (내려받지 않음)<br>`core/src/main/resources/.../table/overjoy.json` | md5만, `鷺` 레벨 있음 |
 
 - 위 경로와 형식은 2026-12-14에 실제 응답으로 확인했다. 상대 경로는 앞 단계 주소를 기준으로 해석한다.
 - 표 기호는 각 표의 header에 있는 `symbol`을 쓰지 않고, 위 표처럼 **알파벳 2글자로 고정**한다.
 - 표 순서는 위 표의 순서(sl → st → dy → dl → oj)이며, Version에 레벨을 적는 순서다.
 - 제1발광(★) 등 위에 없는 표는 의도적으로 넣지 않았다. 필요하면 나중에 추가할 수 있다. (예: Doppelganger [Hi]는 ★23)
+- Overjoy는 구 오버조이·오버조이·제3기 오버조이를 합친 파일이다. 세 버전 모두 갱신이 끝났다.
+  - 세 버전 중 하나라도 실린 채보를 모두 넣는다(삭제된 채보 포함, 434개).
+  - 레벨은 그 채보가 실린 가장 최신 버전의 레벨을 쓴다(제3기 > 오버조이 > 구).
+  - `scripts/merge_overjoy.py`로 다시 만들 수 있다. 출처와 규칙은 스크립트 설명에 적었다.
 
 ### 3-2. URL 처리
 - header URL을 기준으로 저장한다. data URL은 동기화할 때마다 header의 `data_url` 값을 읽어 계산한다.
@@ -59,11 +63,11 @@
 - 페이지 URL(HTML의 `<meta name="bmstable">`)도 입력으로 받을 수 있게 한다.
 
 ### 3-3. 동기화
-- 프로그램 실행 시 백그라운드에서 최신 표를 동기화한다.
+- 프로그램 실행 시 백그라운드에서 최신 표를 동기화한다. Overjoy는 동기화하지 않는다.
 - 화면에 **동기화 버튼**과 마지막 동기화 시각을 표시한다.
 - 동기화에 실패하면 마지막으로 받은 캐시를 사용한다.
 - 캐시는 사용자 홈 폴더 아래(예: `~/.bms2mania/`)에 저장한다.
-- 표 데이터는 레포와 배포 파일에 포함하지 않는다.
+- 표 데이터는 레포와 배포 파일에 포함하지 않는다. 단, 갱신이 끝난 Overjoy는 해시·레벨·제목·아티스트만 담은 통합 파일을 포함한다.
 
 ### 3-4. 채보 매칭
 - 차트 데이터의 `md5`와 `sha256`을 모두 지원한다. 한쪽 값이 비어 있거나 `"null"`인 항목이 있다.
