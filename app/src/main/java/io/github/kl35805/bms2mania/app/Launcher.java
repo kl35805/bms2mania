@@ -2,6 +2,11 @@ package io.github.kl35805.bms2mania.app;
 
 import javafx.application.Application;
 
+import io.github.kl35805.bms2mania.table.HttpTableFetcher;
+import io.github.kl35805.bms2mania.table.TableCache;
+import io.github.kl35805.bms2mania.table.TableDownloader;
+import io.github.kl35805.bms2mania.table.TableSync;
+
 /**
  * 프로그램 시작점.
  * <p>
@@ -21,6 +26,7 @@ public final class Launcher {
             Application.launch(MainApp.class, args);
             return;
         }
-        System.exit(CommandLine.run(args, System.out, System.err));
+        TableSync tables = new TableSync(new TableDownloader(new HttpTableFetcher()), TableCache.inUserHome());
+        System.exit(CommandLine.run(args, System.out, System.err, tables));
     }
 }
