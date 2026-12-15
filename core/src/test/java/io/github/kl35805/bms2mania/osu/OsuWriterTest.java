@@ -17,7 +17,7 @@ import io.github.kl35805.bms2mania.chart.Position;
 class OsuWriterTest {
 
     private static OsuWriter.Result write(String... lines) {
-        return OsuWriter.write(Chart.from(BmsParser.parse(String.join("\n", lines))));
+        return OsuWriter.write(Chart.from(BmsParser.parse(String.join("\n", lines))), "Unlisted", "");
     }
 
     private static List<String> lines(OsuWriter.Result result) {
@@ -73,6 +73,15 @@ class OsuWriterTest {
                 "Title:ムーン [ANOTHER]", "TitleUnicode:ムーン [ANOTHER]",
                 "Artist:아티스트", "ArtistUnicode:아티스트",
                 "Creator:bms2mania", "Version:Unlisted")));
+    }
+
+    @Test
+    void writesVersionAndTags() {
+        Chart chart = Chart.from(BmsParser.parse("#00111:01"));
+
+        OsuWriter.Result result = OsuWriter.write(chart, "st12 \u00B7 dy7", "st12 dy7");
+
+        assertTrue(section(result, "Metadata").containsAll(List.of("Version:st12 \u00B7 dy7", "Tags:st12 dy7")));
     }
 
     // ---- 빨간선 ----

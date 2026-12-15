@@ -18,6 +18,7 @@ import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.osu.OsuWriter;
 import io.github.kl35805.bms2mania.osu.OszNames;
 import io.github.kl35805.bms2mania.osu.OszWriter;
+import io.github.kl35805.bms2mania.table.LevelFormatter;
 
 /**
  * BMS 파일 하나를 {@code .osz}로 변환한다.
@@ -66,9 +67,8 @@ public final class ConversionService {
         BmsFile file = BmsFile.read(bms);
         BmsChart parsed = BmsParser.parse(file.text());
         Chart chart = Chart.from(parsed);
-        OsuWriter.Result osu = OsuWriter.write(chart);
-
-        String version = OsuWriter.UNLISTED;
+        String version = LevelFormatter.UNLISTED;
+        OsuWriter.Result osu = OsuWriter.write(chart, version, "");
         String osuName = OszNames.osuFileName(chart.artist(), chart.title(), version);
         Path osz = outputDir.resolve(OszNames.oszFileName(chart.artist(), chart.title(), version, file.hash()));
 
