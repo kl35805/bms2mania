@@ -69,6 +69,13 @@ class CommandLineTest {
         return ChartHash.of(Files.readAllBytes(bms)).md5();
     }
 
+    /** 표 페이지 주소에서 header를 바로 돌려주고, data는 페이지 옆의 data.json. */
+    private void serve(BuiltInTable table, String md5, String level) {
+        URI page = table.page().orElseThrow();
+        bodies.put(page, "{\"data_url\":\"data.json\"}");
+        bodies.put(page.resolve("data.json"), "[{\"md5\":\"" + md5 + "\",\"level\":\"" + level + "\"}]");
+    }
+
     @Test
     void convertsAndPrintsReport(@TempDir Path dir) throws IOException {
         Path bms = Files.writeString(dir.resolve("chart.bms"), String.join("\r\n",
@@ -105,9 +112,59 @@ class CommandLineTest {
         assertTrue(Files.isRegularFile(dir.resolve("out").resolve("Artist - Moon [st12].osz")));
     }
 
+    // ---- --sync ----
+
+    @Test
+    void syncOnlyDownloadsAllTables(@TempDir Path dir) throws IOException {
+        String md5 = "0".repeat(32);
+        for (BuiltInTable table : List.of(BuiltInTable.SATELLITE, BuiltInTable.STELLA, BuiltInTable.DYSTOPIA,
+                BuiltInTable.DELAYJOY)) {
+            serve(table, md5, "1");
+        }
+
+        assertEquals(CommandLine.OK, run(dir, "--sync"));
+
+        assertEquals("난이도표:\n  sl: 받음 1개\n  st: 받음 1개\n  dy: 받음 1개\n  dl: 받음 1개\n", out());
+        assertEquals("", err());
+        assertTrue(Files.isRegularFile(cache(dir).file(BuiltInTable.DELAYJOY)));
+    }
+
+    @Test
+    void syncOnlyFailsWhenAnyTableFails(@TempDir Path dir) {
+        serve(BuiltInTable.STELLA, "0".repeat(32), "1");
+
+        assertEquals(CommandLine.FAILED, run(dir, "--sync"));
+
+        assertTrue(out().contains("  st: 받음 1개\n"));
+        assertTrue(out().contains("  dl: 없음 (offline)\n"));
+        assertTrue(err().startsWith("받지 못한 난이도표가 있습니다."));
+    }
+
+    @Test
+    void syncBeforeConvertRefreshesCache(@TempDir Path dir) throws IOException {
+        Path bms = chart(dir);
+        cache(dir).save(BuiltInTable.STELLA, List.of(new TableEntry(md5(bms), null, "7", "", "")));
+        serve(BuiltInTable.STELLA, md5(bms), "8");
+
+        assertEquals(CommandLine.OK, run(dir, "--sync", bms.toString(), dir.resolve("out").toString()));
+
+        assertTrue(out().contains("  st: 받음 1개\n"));
+        assertTrue(out().contains("  sl: 없음 (offline)\n"));
+        assertTrue(out().contains("Version: st8\n"));
+    }
+
+    // ---- 인자 오류 ----
+
     @Test
     void wrongArgumentCountPrintsUsage(@TempDir Path dir) {
         assertEquals(CommandLine.USAGE, run(dir, "only-one"));
+        assertTrue(err().startsWith("사용법:"));
+        assertEquals("", out());
+    }
+
+    @Test
+    void unknownOptionPrintsUsage(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--force", "a.bms", "out"));
         assertTrue(err().startsWith("사용법:"));
         assertEquals("", out());
     }
