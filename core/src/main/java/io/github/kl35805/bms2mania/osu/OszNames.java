@@ -1,6 +1,7 @@
 package io.github.kl35805.bms2mania.osu;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.table.LevelFormatter;
 
 /**
  * {@code .osz} 파일과 그 안에 넣는 {@code .osu} 파일의 이름.
@@ -10,7 +11,7 @@ import io.github.kl35805.bms2mania.bms.ChartHash;
  * Windows가 지워 버리는 끝 공백·점은 미리 지운다. 제목이나 아티스트가 비어 있으면 {@value #UNKNOWN}을 쓴다.
  * 한글·일본어 같은 유니코드 문자는 그대로 둔다. osu! stable이 유니코드 이름을 문제없이 읽는 것을 확인했다.
  * <p>
- * Version이 {@link OsuWriter#UNLISTED}인 채보는 제목이 같은 다른 채보와 이름이 겹치지 않도록
+ * Version이 {@link LevelFormatter#UNLISTED}인 채보는 제목이 같은 다른 채보와 이름이 겹치지 않도록
  * {@code .osz} 이름 끝에 원본 파일 MD5의 앞 8자리를 붙인다.
  */
 public final class OszNames {
@@ -33,7 +34,7 @@ public final class OszNames {
      */
     public static String oszFileName(String artist, String title, String version, ChartHash hash) {
         String name = orUnknown(artist) + " - " + orUnknown(title) + " [" + version + "]";
-        if (version.equals(OsuWriter.UNLISTED)) {
+        if (version.equals(LevelFormatter.UNLISTED)) {
             name += " (" + hash.md5().substring(0, HASH_LENGTH) + ")";
         }
         return sanitize(name) + ".osz";

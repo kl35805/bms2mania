@@ -3,15 +3,20 @@ package io.github.kl35805.bms2mania.table;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * 페이지 주소가 있는 표(sl, st, dy, dl)를 받아 캐시에 저장한다.
  * <p>
  * 받기에 실패하거나 받은 항목이 0개면 기존 캐시를 그대로 쓴다.
  * 사이트 오류로 빈 표가 와도 캐시를 덮어쓰지 않기 위해서다.
+ * <p>
+ * 새로 받지 않고 캐시를 먼저 쓰려면 {@link #loadAll()}을 쓴다. 캐시가 없는 표만 받는다.
  */
 public final class TableSync {
 
@@ -19,7 +24,7 @@ public final class TableSync {
     public enum Status {
         /** 새로 받아 캐시에 저장함. */
         DOWNLOADED,
-        /** 받지 못해 기존 캐시를 씀. */
+        /** 캐시를 씀 (받지 않았거나 받지 못함). */
         CACHED,
         /** 받지 못했고 캐시도 없음. */
         MISSING
@@ -53,10 +58,42 @@ public final class TableSync {
 
     /** 페이지 주소가 있는 표를 표 순서대로 하나씩 동기화한다. */
     public List<Result> syncAll() {
+        return forEachTable(this::sync);
+    }
+
+    /** 페이지 주소가 있는 표를 표 순서대로 불러온다. 캐시가 있으면 캐시를 쓰고, 없는 표만 받는다. */
+    public List<Result> loadAll() {
+        return forEachTable(this::load);
+    }
+
+    /** 표 하나를 불러온다. 캐시가 있으면 받지 않고 캐시를 쓴다. 캐시가 없거나 깨졌으면 받는다. */
+    public Result load(BuiltInTable table) {
+        try {
+            Optional<List<TableEntry>> cached = cache.load(table);
+            if (cached.isPresent()) {
+                return new Result(table, Status.CACHED, cached.get(), "");
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            // 깨진 캐시는 새로 받아 덮어쓴다
+        }
+        return sync(table);
+    }
+
+    /** 불러온 표와 통합 오버조이로 레벨 색인을 만든다. */
+    public static TableIndex index(List<Result> results) {
+        Map<BuiltInTable, List<TableEntry>> tables = new EnumMap<>(BuiltInTable.class);
+        for (Result result : results) {
+            tables.put(result.table(), result.entries());
+        }
+        tables.put(BuiltInTable.OVERJOY, OverjoyTable.entries());
+        return TableIndex.of(tables);
+    }
+
+    private static List<Result> forEachTable(Function<BuiltInTable, Result> action) {
         List<Result> results = new ArrayList<>();
         for (BuiltInTable table : BuiltInTable.values()) {
             if (table.page().isPresent()) {
-                results.add(sync(table));
+                results.add(action.apply(table));
             }
         }
         return results;

@@ -20,8 +20,6 @@ public final class OsuWriter {
 
     /** 합친 음원 파일 이름. */
     public static final String AUDIO_FILENAME = "audio.mp3";
-    /** 난이도표 레벨이 없을 때의 난이도 이름. */
-    public static final String UNLISTED = "Unlisted";
     public static final String CREATOR = "bms2mania";
 
     private static final String NEWLINE = "\r\n";
@@ -42,8 +40,13 @@ public final class OsuWriter {
     private OsuWriter() {
     }
 
-    /** {@code chart}를 .osu 텍스트로 쓴다. 줄바꿈은 stable과 같은 CRLF다. */
-    public static Result write(Chart chart) {
+    /**
+     * {@code chart}를 .osu 텍스트로 쓴다. 줄바꿈은 stable과 같은 CRLF다.
+     *
+     * @param version 난이도 이름 (예: {@code st12 · dy7}, {@code Unlisted})
+     * @param tags    검색 태그 (예: {@code st12 dy7}, 없으면 빈 문자열)
+     */
+    public static Result write(Chart chart, String version, String tags) {
         List<String> lines = new ArrayList<>();
         List<ChartWarning> warnings = new ArrayList<>();
         TimingPoints timingPoints = TimingPoints.of(chart.timing(), lastMeasure(chart.notes()));
@@ -65,9 +68,9 @@ public final class OsuWriter {
         lines.add("Artist:" + chart.artist());
         lines.add("ArtistUnicode:" + chart.artist());
         lines.add("Creator:" + CREATOR);
-        lines.add("Version:" + UNLISTED);
+        lines.add("Version:" + version);
         lines.add("Source:");
-        lines.add("Tags:");
+        lines.add("Tags:" + tags);
         lines.add("BeatmapID:0");
         lines.add("BeatmapSetID:-1");
         lines.add("");

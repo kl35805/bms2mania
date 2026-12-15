@@ -19,8 +19,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
+import io.github.kl35805.bms2mania.table.BuiltInTable;
+import io.github.kl35805.bms2mania.table.TableEntry;
+import io.github.kl35805.bms2mania.table.TableIndex;
+import io.github.kl35805.bms2mania.table.TableLevel;
 
 class ConversionServiceTest {
+
+    /** 어느 표에도 없는 상태. */
+    private static final TableIndex NO_TABLES = TableIndex.of(Map.of());
 
     /** BMS 파일을 UTF-8로 만든다. */
     private static Path bms(Path dir, String... lines) throws IOException {
@@ -45,7 +52,7 @@ class ConversionServiceTest {
     void writesOszWithOnlyOsuFile(@TempDir Path dir) throws IOException {
         Path bms = bms(dir, "#TITLE Moon", "#ARTIST Artist", "#BPM 120", "#00111:01");
 
-        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir);
+        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir, NO_TABLES);
 
         String md5 = ChartHash.of(Files.readAllBytes(bms)).md5();
         assertEquals(dir.resolve("Artist - Moon [Unlisted] (" + md5.substring(0, 8) + ").osz"), result.osz());
@@ -53,14 +60,37 @@ class ConversionServiceTest {
         assertEquals(List.of("Artist - Moon (bms2mania) [Unlisted].osu"), List.copyOf(files.keySet()));
         String osu = files.values().iterator().next();
         assertTrue(osu.contains("Title:Moon\r\n"));
+        assertTrue(osu.contains("Version:Unlisted\r\nSource:\r\nTags:\r\n"));
+        assertEquals(List.of(), result.levels());
         assertTrue(osu.contains("36,192,2000,1,0,0:0:0:0:\r\n")); // 120 BPM에서 마디 1 = 2000ms
+    }
+
+    @Test
+    void usesTableLevels(@TempDir Path dir) throws IOException {
+        Path bms = bms(dir, "#TITLE Moon", "#ARTIST Artist", "#00111:01");
+        String md5 = ChartHash.of(Files.readAllBytes(bms)).md5();
+        TableIndex tables = TableIndex.of(Map.of(
+                BuiltInTable.STELLA, List.of(new TableEntry(md5, null, "12", "", "")),
+                BuiltInTable.DYSTOPIA, List.of(new TableEntry(md5, null, "7", "", ""))));
+
+        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir, tables);
+
+        assertEquals(List.of(new TableLevel(BuiltInTable.STELLA, "12"), new TableLevel(BuiltInTable.DYSTOPIA, "7")),
+                result.levels());
+        assertEquals("st12 \u00B7 dy7", result.version());
+        assertEquals(dir.resolve("Artist - Moon [st12 \u00B7 dy7].osz"), result.osz());
+        Map<String, String> files = read(result.osz());
+        assertEquals(List.of("Artist - Moon (bms2mania) [st12 \u00B7 dy7].osu"), List.copyOf(files.keySet()));
+        String osu = files.values().iterator().next();
+        assertTrue(osu.contains("Version:st12 \u00B7 dy7\r\n"));
+        assertTrue(osu.contains("Tags:st12 dy7\r\n"));
     }
 
     @Test
     void createsMissingOutputDirectory(@TempDir Path dir) throws IOException {
         Path out = dir.resolve("out/osz");
 
-        ConversionService.Result result = ConversionService.convertChartOnly(bms(dir, "#00111:01"), out);
+        ConversionService.Result result = ConversionService.convertChartOnly(bms(dir, "#00111:01"), out, NO_TABLES);
 
         assertEquals(out, result.osz().getParent());
         assertTrue(Files.isRegularFile(result.osz()));
@@ -70,9 +100,9 @@ class ConversionServiceTest {
     void sameInputGivesSameOsz(@TempDir Path dir) throws IOException {
         Path bms = bms(dir, "#TITLE Moon", "#00111:01");
 
-        Path first = ConversionService.convertChartOnly(bms, dir).osz();
+        Path first = ConversionService.convertChartOnly(bms, dir, NO_TABLES).osz();
         Map<String, String> before = read(first);
-        Path second = ConversionService.convertChartOnly(bms, dir).osz();
+        Path second = ConversionService.convertChartOnly(bms, dir, NO_TABLES).osz();
 
         assertEquals(first, second);
         assertEquals(before, read(second));
@@ -84,7 +114,7 @@ class ConversionServiceTest {
     void reportsRandomSelections(@TempDir Path dir) throws IOException {
         Path bms = bms(dir, "#RANDOM 2", "#IF 1", "#00111:01", "#ENDIF", "#IF 2", "#00112:01", "#ENDIF", "#ENDRANDOM");
 
-        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir);
+        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir, NO_TABLES);
 
         assertEquals(1, result.randomSelections().size());
         assertEquals("1행: #RANDOM 2 → 1", result.randomSelections().get(0).message());
@@ -92,14 +122,16 @@ class ConversionServiceTest {
 
     @Test
     void reportsDroppedScratch(@TempDir Path dir) throws IOException {
-        ConversionService.Result result = ConversionService.convertChartOnly(bms(dir, "#00116:0101", "#00111:01"), dir);
+        ConversionService.Result result = ConversionService.convertChartOnly(bms(dir, "#00116:0101", "#00111:01"), dir,
+                NO_TABLES);
 
         assertEquals(2, result.droppedScratch());
     }
 
     @Test
     void reportsParseWarnings(@TempDir Path dir) throws IOException {
-        ConversionService.Result result = ConversionService.convertChartOnly(bms(dir, "#00111:010", "#00211:01"), dir);
+        ConversionService.Result result = ConversionService.convertChartOnly(bms(dir, "#00111:010", "#00211:01"), dir,
+                NO_TABLES);
 
         assertEquals(1, result.parseWarnings().size());
         assertEquals(1, result.parseWarnings().get(0).lineNumber());
@@ -113,7 +145,7 @@ class ConversionServiceTest {
                 "#00211:01", "#00211:02",
                 "#00151:0101" + "00".repeat(998));
 
-        List<ChartWarning> warnings = ConversionService.convertChartOnly(bms, dir).chartWarnings();
+        List<ChartWarning> warnings = ConversionService.convertChartOnly(bms, dir, NO_TABLES).chartWarnings();
 
         assertEquals(2, warnings.size());
         assertEquals(1, warnings.get(0).position().measure());

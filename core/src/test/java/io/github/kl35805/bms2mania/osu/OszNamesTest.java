@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.table.LevelFormatter;
 
 class OszNamesTest {
 
@@ -23,16 +24,22 @@ class OszNamesTest {
     @Test
     void unlistedChartEndsWithMd5Prefix() {
         assertEquals("Artist - Moon [Unlisted] (a1b2c3d4).osz",
-                OszNames.oszFileName("Artist", "Moon", OsuWriter.UNLISTED, HASH));
+                OszNames.oszFileName("Artist", "Moon", LevelFormatter.UNLISTED, HASH));
     }
 
     @Test
     void usesMd5OfOriginalBytes() {
         ChartHash hash = ChartHash.of("#TITLE Moon".getBytes(StandardCharsets.UTF_8));
 
-        String name = OszNames.oszFileName("Artist", "Moon", OsuWriter.UNLISTED, hash);
+        String name = OszNames.oszFileName("Artist", "Moon", LevelFormatter.UNLISTED, hash);
 
         assertTrue(name.endsWith(" (" + hash.md5().substring(0, 8) + ").osz"));
+    }
+
+    @Test
+    void keepsMiddleDotInVersion() {
+        assertEquals("Artist - Moon [st12 \u00B7 dy7].osz",
+                OszNames.oszFileName("Artist", "Moon", "st12 \u00B7 dy7", HASH));
     }
 
     @Test
@@ -45,7 +52,7 @@ class OszNamesTest {
     @Test
     void osuFileNameIncludesCreator() {
         assertEquals("Artist - Moon (bms2mania) [Unlisted].osu",
-                OszNames.osuFileName("Artist", "Moon", OsuWriter.UNLISTED));
+                OszNames.osuFileName("Artist", "Moon", LevelFormatter.UNLISTED));
     }
 
     @Test
