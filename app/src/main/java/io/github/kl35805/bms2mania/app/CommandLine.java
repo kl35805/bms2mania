@@ -17,18 +17,21 @@ import io.github.kl35805.bms2mania.convert.ConversionService;
 import io.github.kl35805.bms2mania.library.Library;
 import io.github.kl35805.bms2mania.library.LibraryCache;
 import io.github.kl35805.bms2mania.library.LibraryScanner;
+import io.github.kl35805.bms2mania.library.SearchItem;
+import io.github.kl35805.bms2mania.library.SearchService;
 import io.github.kl35805.bms2mania.table.TableSync;
 
 /**
  * 명령줄 실행.
  * <p>
- * GUI 없이 BMS 파일 하나를 채보만 변환하거나, 난이도표만 새로 받거나, BMS 폴더를 스캔한다.
+ * GUI 없이 BMS 파일 하나를 채보만 변환하거나, 난이도표만 새로 받거나, BMS 폴더를 스캔·검색한다.
  * <ul>
  * <li>{@code <BMS 파일> <출력 폴더>}: 난이도표는 캐시를 쓰고, 캐시가 없는 표만 받는다.</li>
  * <li>{@code --sync <BMS 파일> <출력 폴더>}: 난이도표를 모두 새로 받은 뒤 변환한다. 받지 못한 표는 캐시를
  * 쓴다.</li>
  * <li>{@code --sync}: 난이도표만 새로 받고 끝낸다. 하나라도 받지 못하면 실패로 알린다.</li>
  * <li>{@code --scan <폴더> [<폴더>...]}: 폴더들을 등록 폴더로 보고 스캔해 캐시에 저장한다.</li>
+ * <li>{@code --search [<검색어>...]}: 스캔 캐시에서 7키 채보를 찾아 앞부분을 보여 준다.</li>
  * </ul>
  * 결과는 사람이 읽을 수 있게 출력하고, 성공 여부는 종료 코드로 알린다.
  * 출력 스트림, 난이도표, 스캔 캐시를 인자로 받아 테스트에서 실제 캐시·네트워크 없이 확인할 수 있다.
@@ -47,17 +50,25 @@ final class CommandLine {
     /** BMS 폴더를 스캔하는 옵션. */
     static final String SCAN = "--scan";
 
+    /** 스캔한 채보를 검색하는 옵션. */
+    static final String SEARCH = "--search";
+
+    /** 검색 결과를 보여 줄 최대 개수. */
+    static final int SHOWN_RESULTS = 20;
+
     private CommandLine() {
     }
 
     /**
-     * 인자 {@code [--sync] <BMS 파일> <출력 폴더>}, {@code --sync}, {@code --scan <폴더>...}
-     * 중 하나를 실행하고
-     * 종료 코드를 돌려준다.
+     * 인자 {@code [--sync] <BMS 파일> <출력 폴더>}, {@code --sync}, {@code --scan <폴더>...},
+     * {@code --search [<검색어>...]} 중 하나를 실행하고 종료 코드를 돌려준다.
      */
     static int run(String[] args, PrintStream out, PrintStream err, TableSync tables, LibraryCache library) {
         if (args.length > 0 && args[0].equals(SCAN)) {
             return scan(Arrays.copyOfRange(args, 1, args.length), out, err, library);
+        }
+        if (args.length > 0 && args[0].equals(SEARCH)) {
+            return search(Arrays.copyOfRange(args, 1, args.length), out, err, tables, library);
         }
         boolean sync = args.length > 0 && args[0].equals(SYNC);
         String[] files = sync ? Arrays.copyOfRange(args, 1, args.length) : args;
@@ -98,9 +109,12 @@ final class CommandLine {
         err.println("사용법: bms2mania [--sync] <BMS 파일> <출력 폴더>");
         err.println("       bms2mania --sync");
         err.println("       bms2mania --scan <폴더> [<폴더>...]");
+        err.println("       bms2mania --search [<검색어>...]");
         err.println("인자가 없으면 GUI를 실행합니다.");
         err.println("--sync: 난이도표를 새로 받습니다. 파일 없이 쓰면 표만 받고 끝냅니다.");
         err.println("--scan: BMS 폴더들을 스캔해 캐시에 저장합니다. 이번에 준 폴더만 등록 폴더로 남습니다.");
+        err.println("--search: 스캔한 7키 채보를 제목·아티스트·표 레벨(예: st12)로 찾습니다.");
+
         return USAGE;
     }
 
@@ -158,6 +172,50 @@ final class CommandLine {
                 result.failures().stream().map(failure -> failure.path() + " (" + failure.message() + ")").toList());
         out.println("걸린 시간: " + String.format(Locale.ROOT, "%.1f", seconds) + "초");
         out.println("캐시: " + cache.file().toAbsolutePath());
+        return OK;
+    }
+
+    /**
+     * 스캔 캐시에서 7키 채보를 찾는다. 검색어 여러 개는 공백으로 이어 하나의 검색어로 본다.
+     * 표 레벨은 표 캐시를 쓰고, 캐시가 없는 표만 받는다. 결과는 앞 {@value #SHOWN_RESULTS}개만 보여 준다.
+     */
+    private static int search(String[] words, PrintStream out, PrintStream err, TableSync tables,
+            LibraryCache cache) {
+        if (Arrays.stream(words).anyMatch(arg -> arg.startsWith("--"))) {
+            return usage(err);
+        }
+        Library library;
+        try {
+            library = cache.load();
+        } catch (IllegalArgumentException e) {
+            err.println("스캔 캐시가 깨졌습니다. --scan으로 다시 스캔해 주세요: " + cache.file());
+            return FAILED;
+        } catch (IOException e) {
+            err.println("스캔 캐시를 읽지 못함: " + e);
+            return FAILED;
+        }
+        if (library.roots().isEmpty()) {
+            err.println("스캔한 폴더가 없습니다. 먼저 --scan으로 스캔해 주세요.");
+            return FAILED;
+        }
+
+        List<TableSync.Result> loaded = tables.loadAll();
+        printTables(out, loaded);
+        SearchService service = new SearchService(library, TableSync.index(loaded));
+        String query = String.join(" ", words);
+        long start = System.nanoTime();
+        List<SearchItem> items = service.search(query);
+        double millis = (System.nanoTime() - start) / 1e6;
+
+        out.println("검색어: " + query);
+        out.println("결과: " + items.size() + "개 (7키 " + service.size() + "개 중, "
+                + String.format(Locale.ROOT, "%.1f", millis) + "ms)");
+        for (SearchItem item : items.subList(0, Math.min(SHOWN_RESULTS, items.size()))) {
+            out.println("  " + item.version() + " | " + item.entry().title() + " | " + item.entry().artist());
+        }
+        if (items.size() > SHOWN_RESULTS) {
+            out.println("  … 외 " + (items.size() - SHOWN_RESULTS) + "개");
+        }
         return OK;
     }
 

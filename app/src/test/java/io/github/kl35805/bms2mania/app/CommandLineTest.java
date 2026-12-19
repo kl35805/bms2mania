@@ -251,6 +251,68 @@ class CommandLineTest {
         assertEquals(2, library(dir).load().files().size());
     }
 
+    // ---- 검색 ----
+
+    @Test
+    void searchShowsLevelsFromTableCache(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+        run(dir, "--scan", bms.toString());
+        Path seven = bms.resolve("[아티스트] 黒鳶/seven.bms");
+        cache(dir).save(BuiltInTable.STELLA, List.of(new TableEntry(md5(seven), null, "12", "Seven", "")));
+        out.reset();
+
+        assertEquals(CommandLine.OK, run(dir, "--search", "ST12"));
+
+        assertTrue(out().contains("  st: 캐시 1개\n"));
+        assertTrue(out().contains("검색어: ST12\n결과: 1개 (7키 1개 중, "));
+        assertTrue(out().contains("  st12 | Seven | \n"));
+    }
+
+    @Test
+    void searchJoinsWordsAndListsOnlySevenKey(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+        run(dir, "--scan", bms.toString());
+        out.reset();
+
+        // 인자 여러 개는 단어 여러 개라 모두 맞아야 한다. five.bme는 5키라 목록에 없다
+        assertEquals(CommandLine.OK, run(dir, "--search", "sev", "five"));
+        assertTrue(out().contains("검색어: sev five\n결과: 0개"));
+        out.reset();
+
+        assertEquals(CommandLine.OK, run(dir, "--search"));
+        assertTrue(out().contains("결과: 1개 (7키 1개 중, "));
+        assertTrue(out().contains("  Unlisted | Seven | \n"));
+    }
+
+    @Test
+    void searchShowsFirstResultsOnly(@TempDir Path dir) throws IOException {
+        Path bms = Files.createDirectories(dir.resolve("bms"));
+        for (int i = 0; i < CommandLine.SHOWN_RESULTS + 5; i++) {
+            Files.writeString(bms.resolve(i + ".bms"), "#TITLE Song " + i + "\n#00118:01");
+        }
+        run(dir, "--scan", bms.toString());
+        out.reset();
+
+        assertEquals(CommandLine.OK, run(dir, "--search", "song"));
+
+        assertTrue(out().contains("결과: 25개"));
+        assertTrue(out().contains("  … 외 5개\n"));
+    }
+
+    @Test
+    void searchWithoutScanFails(@TempDir Path dir) {
+        assertEquals(CommandLine.FAILED, run(dir, "--search", "moon"));
+        assertTrue(err().contains("먼저 --scan으로 스캔해 주세요"));
+    }
+
+    @Test
+    void searchWithBrokenCacheFails(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("library.json"), "broken");
+
+        assertEquals(CommandLine.FAILED, run(dir, "--search", "moon"));
+        assertTrue(err().startsWith("스캔 캐시가 깨졌습니다."));
+    }
+
     // ---- 인자 오류 ----
 
     @Test
