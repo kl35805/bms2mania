@@ -76,6 +76,23 @@ app\build\install\app\bin\app.bat --scan <폴더> [<폴더>...]
 - 없는 폴더를 주면 스캔하지 않고 실패(종료 코드 1)로 끝납니다.
 - Windows 명령줄에서는 시스템 코드 페이지에 없는 글자(예: 일본어 한자)가 `?`로 깨집니다. 이런 폴더는 그 위의 폴더를 지정하세요.
 
+### 명령줄 검색
+
+스캔한 7키 채보를 제목·아티스트·난이도표 레벨로 찾습니다. 먼저 `--scan`으로 스캔해야 합니다.
+
+```bash
+# Windows
+app\build\install\app\bin\app.bat --search <검색어...>
+
+# macOS / Linux
+./app/build/install/app/bin/app --search <검색어...>
+```
+
+- 단어를 여러 개 쓰면 모두 맞는 채보만 찾습니다. 예: `--search big love st3`
+- 표 레벨(`st12`)과 표 기호(`st`)는 정확히 같을 때만 맞습니다. `unlisted`는 어느 표에도 없는 채보입니다.
+- 대소문자와 전각·반각은 가리지 않습니다.
+- 결과는 앞 20개만 보여 줍니다.
+
 Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 실행은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
 
 ## 라이선스
