@@ -47,7 +47,7 @@ public record Chart(String title, String artist, Timing timing, List<Note> notes
      * 제목과 부제를 공백으로 잇는다. 부제가 비었거나 제목에 이미 들어 있으면 제목만 쓴다.
      * 예: {@code "Moon" + "[ANOTHER]"} → {@code "Moon [ANOTHER]"}
      */
-    static String fullTitle(String title, String subtitle) {
+    public static String fullTitle(String title, String subtitle) {
         String main = title.strip();
         String sub = subtitle.strip();
         if (sub.isEmpty() || main.contains(sub)) {
