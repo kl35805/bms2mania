@@ -62,12 +62,12 @@ bms2mania/
 | `osu` | osu 출력 | `OsuWriter`(.osu 텍스트), `TimingPoints`(빨간선·노트 시각), `OszWriter`(.osz 묶기), `OszNames`(파일 이름) |
 | `audio` | 키음을 합쳐 단일 음원 생성 | `FfmpegRunner`, `KeysoundLoader`, `Mixer`(배치·choke·정규화), `Mp3Encoder` |
 | `table` | 난이도표 | `TableDownloader`(페이지 → meta → header → data), `HttpTableFetcher`(HTTP·리다이렉트), `TableParser`(JSON), `TableCache`, `TableSync`(실패 시 캐시), `OverjoyTable`(통합 오버조이), `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 · dy7`) |
-| `library` | 폴더 스캔·검색 | `LibraryEntry`(목록의 채보 하나), `KeyModeDetector`(7키 판별), `LibraryScanner`, `LibraryCache`, `SearchService` |
+| `library` | 폴더 스캔·검색 | `LibraryEntry`(목록의 채보 하나), `KeyModeDetector`(7키 판별), `LibraryScanner`(등록 폴더 스캔·재사용), `Library`·`LibraryFile`(스캔 결과), `LibraryCache`(JSON), `SearchService` |
 | `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`(채보만 변환, 결과가 변환 리포트 역할) |
-| `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더, 출력 폴더, ffmpeg 경로) |
+| `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더 목록, 출력 폴더, ffmpeg 경로) |
 | `common` | 공통 인터페이스 | `ProgressListener`, `Warning` |
 
-`audio`, `config`, `common`은 아직 구현 전이라 클래스 이름이 계획(안)이다. `library`는 `LibraryEntry`와 `KeyModeDetector`만 구현했고 나머지는 계획(안)이다.
+`audio`, `config`, `common`은 아직 구현 전이라 클래스 이름이 계획(안)이다. `library`는 `SearchService`만 계획(안)이다.
 
 ---
 
@@ -77,7 +77,7 @@ bms2mania/
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ [BMS 폴더: ______ ][찾기][다시 스캔]   [표 동기화] 마지막: 16:20 │
+│ [BMS 폴더 3개 ▼][폴더 관리][다시 스캔]   [표 동기화] 마지막: 16:20 │
 ├──────────────────────────────────────────────────────────┤
 │ 검색: [____________]                                       │
 ├───────────────────────────────┬──────────────────────────┤
@@ -90,11 +90,12 @@ bms2mania/
 │ 변환 리포트 / 로그                                          │
 └──────────────────────────────────────────────────────────┘
 + 설정 창: ffmpeg 경로, 출력 폴더, "채보만 변환" 옵션
++ 폴더 관리 창: BMS 폴더 추가·삭제 (여러 개)
 ```
 
 ### 동작 원칙
 - 스캔·동기화·변환처럼 오래 걸리는 작업은 JavaFX `Task`로 백그라운드에서 실행한다.
-- 진행 상황은 core의 `ProgressListener`로 전달받는다. core는 JavaFX에 의존하지 않는다.
+- 진행 상황은 core의 콜백으로 전달받는다(스캔: `LibraryScanner.Progress`). core는 JavaFX에 의존하지 않는다.
 
 ---
 

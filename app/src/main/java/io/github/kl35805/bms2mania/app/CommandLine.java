@@ -3,59 +3,69 @@ package io.github.kl35805.bms2mania.app;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import io.github.kl35805.bms2mania.bms.ParseWarning;
 import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.convert.ConversionService;
+import io.github.kl35805.bms2mania.library.Library;
+import io.github.kl35805.bms2mania.library.LibraryCache;
+import io.github.kl35805.bms2mania.library.LibraryScanner;
 import io.github.kl35805.bms2mania.table.TableSync;
 
 /**
  * 명령줄 실행.
  * <p>
- * GUI 없이 BMS 파일 하나를 채보만 변환하거나, 난이도표만 새로 받는다.
+ * GUI 없이 BMS 파일 하나를 채보만 변환하거나, 난이도표만 새로 받거나, BMS 폴더를 스캔한다.
  * <ul>
  * <li>{@code <BMS 파일> <출력 폴더>}: 난이도표는 캐시를 쓰고, 캐시가 없는 표만 받는다.</li>
  * <li>{@code --sync <BMS 파일> <출력 폴더>}: 난이도표를 모두 새로 받은 뒤 변환한다. 받지 못한 표는 캐시를
  * 쓴다.</li>
  * <li>{@code --sync}: 난이도표만 새로 받고 끝낸다. 하나라도 받지 못하면 실패로 알린다.</li>
+ * <li>{@code --scan <폴더> [<폴더>...]}: 폴더들을 등록 폴더로 보고 스캔해 캐시에 저장한다.</li>
  * </ul>
  * 결과는 사람이 읽을 수 있게 출력하고, 성공 여부는 종료 코드로 알린다.
- * 출력 스트림과 난이도표를 인자로 받아 테스트에서 실제 캐시·네트워크 없이 확인할 수 있다.
+ * 출력 스트림, 난이도표, 스캔 캐시를 인자로 받아 테스트에서 실제 캐시·네트워크 없이 확인할 수 있다.
  */
 final class CommandLine {
 
     /** 성공. */
     static final int OK = 0;
-    /** 실패 (파일이 없거나 읽고 쓰지 못함, 표만 받을 때 받지 못한 표가 있음). */
+    /** 실패 (파일·폴더가 없거나 읽고 쓰지 못함, 표만 받을 때 받지 못한 표가 있음). */
     static final int FAILED = 1;
     /** 인자가 잘못됨. */
     static final int USAGE = 2;
 
     /** 표를 새로 받는 옵션. */
     static final String SYNC = "--sync";
+    /** BMS 폴더를 스캔하는 옵션. */
+    static final String SCAN = "--scan";
 
     private CommandLine() {
     }
 
     /**
-     * 인자 {@code [--sync] <BMS 파일> <출력 폴더>} 또는 {@code --sync}를 실행하고 종료 코드를 돌려준다.
+     * 인자 {@code [--sync] <BMS 파일> <출력 폴더>}, {@code --sync}, {@code --scan <폴더>...}
+     * 중 하나를 실행하고
+     * 종료 코드를 돌려준다.
      */
-    static int run(String[] args, PrintStream out, PrintStream err, TableSync tables) {
+    static int run(String[] args, PrintStream out, PrintStream err, TableSync tables, LibraryCache library) {
+        if (args.length > 0 && args[0].equals(SCAN)) {
+            return scan(Arrays.copyOfRange(args, 1, args.length), out, err, library);
+        }
         boolean sync = args.length > 0 && args[0].equals(SYNC);
         String[] files = sync ? Arrays.copyOfRange(args, 1, args.length) : args;
         if (sync && files.length == 0) {
             return syncOnly(out, err, tables);
         }
         if (files.length != 2 || Arrays.stream(files).anyMatch(arg -> arg.startsWith("--"))) {
-            err.println("사용법: bms2mania [--sync] <BMS 파일> <출력 폴더>");
-            err.println("       bms2mania --sync");
-            err.println("인자가 없으면 GUI를 실행합니다.");
-            err.println("--sync: 난이도표를 새로 받습니다. 파일 없이 쓰면 표만 받고 끝냅니다.");
-            return USAGE;
+            return usage(err);
         }
         Path bms = Path.of(files[0]);
         Path outputDir = Path.of(files[1]);
@@ -82,6 +92,87 @@ final class CommandLine {
         printList(out, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());
         printList(out, "채보 경고", result.chartWarnings().stream().map(ChartWarning::message).toList());
         return OK;
+    }
+
+    private static int usage(PrintStream err) {
+        err.println("사용법: bms2mania [--sync] <BMS 파일> <출력 폴더>");
+        err.println("       bms2mania --sync");
+        err.println("       bms2mania --scan <폴더> [<폴더>...]");
+        err.println("인자가 없으면 GUI를 실행합니다.");
+        err.println("--sync: 난이도표를 새로 받습니다. 파일 없이 쓰면 표만 받고 끝냅니다.");
+        err.println("--scan: BMS 폴더들을 스캔해 캐시에 저장합니다. 이번에 준 폴더만 등록 폴더로 남습니다.");
+        return USAGE;
+    }
+
+    /**
+     * BMS 폴더들을 스캔해 캐시에 저장한다. 바뀌지 않은 파일은 캐시를 쓴다.
+     * 폴더가 하나라도 없으면 스캔하지 않고 실패한다. 읽지 못한 파일은 목록으로 보여 주고 성공으로 끝낸다.
+     */
+    private static int scan(String[] folders, PrintStream out, PrintStream err, LibraryCache cache) {
+        if (folders.length == 0 || Arrays.stream(folders).anyMatch(arg -> arg.startsWith("--"))) {
+            return usage(err);
+        }
+        List<Path> roots = new ArrayList<>();
+        for (String folder : folders) {
+            Path root;
+            try {
+                root = Path.of(folder);
+            } catch (InvalidPathException e) {
+                return folderError(err, "폴더 경로가 잘못됨", folder);
+            }
+            if (!Files.isDirectory(root)) {
+                return folderError(err, Files.exists(root) ? "폴더가 아님" : "폴더를 찾을 수 없음", folder);
+            }
+            roots.add(root);
+        }
+
+        Library previous;
+        try {
+            previous = cache.load();
+        } catch (IllegalArgumentException e) {
+            err.println("스캔 캐시가 깨져서 처음부터 스캔합니다: " + cache.file());
+            previous = Library.empty();
+        } catch (IOException e) {
+            err.println("스캔 캐시를 읽지 못함: " + e);
+            return FAILED;
+        }
+
+        long start = System.nanoTime();
+        LibraryScanner.Result result;
+        try {
+            result = LibraryScanner.scan(roots, previous);
+            cache.save(result.library());
+        } catch (IOException e) {
+            err.println("스캔 실패: " + e);
+            return FAILED;
+        }
+        double seconds = (System.nanoTime() - start) / 1e9;
+
+        Library library = result.library();
+        printList(out, "스캔한 폴더", library.roots().stream().map(Path::toString).toList());
+        out.println("채보: " + library.files().size() + "개 (새로 읽음 " + result.read()
+                + ", 캐시 " + result.reused() + ")");
+        out.println("7키: " + library.sevenKeyEntries().size() + "개");
+        out.println("캐시에서 뺀 파일: " + result.removed() + "개");
+        printList(out, "읽지 못한 파일·폴더",
+                result.failures().stream().map(failure -> failure.path() + " (" + failure.message() + ")").toList());
+        out.println("걸린 시간: " + String.format(Locale.ROOT, "%.1f", seconds) + "초");
+        out.println("캐시: " + cache.file().toAbsolutePath());
+        return OK;
+    }
+
+    /**
+     * 등록 폴더를 쓸 수 없을 때. 경로에 {@code ?}가 있으면 명령줄 인자가 깨졌을 수 있다고 안내한다.
+     * Windows에서 Java는 명령줄 인자를 시스템 코드 페이지로 받아,
+     * 그 코드 페이지에 없는 글자가 {@code ?}로 바뀔 수 있다.
+     */
+    private static int folderError(PrintStream err, String reason, String folder) {
+        err.println(reason + ": " + folder);
+        if (folder.indexOf('?') >= 0) {
+            err.println("경로의 '?'는 명령줄에서 글자가 깨진 것일 수 있습니다. "
+                    + "시스템 코드 페이지에 없는 글자(예: 일본어 한자)가 든 폴더는 그 위의 폴더를 지정해 주세요.");
+        }
+        return FAILED;
     }
 
     /** 표만 새로 받는다. 모든 표를 받아 캐시에 저장했을 때만 성공이다. */

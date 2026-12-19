@@ -58,7 +58,25 @@ app\build\install\app\bin\app.bat --sync                          # 난이도표
 - 난이도표는 `~/.bms2mania/tables`에 저장해 두고 씁니다. 저장된 표가 없을 때만 새로 받습니다.
 - `--sync`만 쓰면 표를 받기만 하고, 하나라도 받지 못하면 실패(종료 코드 1)로 끝납니다.
 
-Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 변환은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
+### 명령줄 스캔
+
+BMS 폴더를 스캔해 채보 목록을 캐시에 저장합니다. 폴더를 여러 개 등록할 수 있습니다.
+
+```bash
+# Windows
+app\build\install\app\bin\app.bat --scan <폴더> [<폴더>...]
+
+# macOS / Linux
+./app/build/install/app/bin/app --scan <폴더> [<폴더>...]
+```
+
+- 확장자가 `.bms`, `.bme`, `.bml`인 파일을 하위 폴더까지 찾고, 7키 채보 수를 함께 보여 줍니다.
+- 스캔 결과는 `~/.bms2mania/library.json`에 저장합니다. 다시 스캔하면 크기·수정 시각이 같은 파일은 다시 읽지 않습니다.
+- 이번에 준 폴더만 등록 폴더로 남고, 빠진 폴더의 채보는 캐시에서 지웁니다.
+- 없는 폴더를 주면 스캔하지 않고 실패(종료 코드 1)로 끝납니다.
+- Windows 명령줄에서는 시스템 코드 페이지에 없는 글자(예: 일본어 한자)가 `?`로 깨집니다. 이런 폴더는 그 위의 폴더를 지정하세요.
+
+Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 실행은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
 
 ## 라이선스
 
