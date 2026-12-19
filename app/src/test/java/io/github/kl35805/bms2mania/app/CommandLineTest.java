@@ -1,6 +1,7 @@
 package io.github.kl35805.bms2mania.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.library.LibraryCache;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableCache;
 import io.github.kl35805.bms2mania.table.TableDownloader;
@@ -33,7 +35,7 @@ class CommandLineTest {
     /** 가짜 사이트: 주소별 본문. 등록하지 않은 주소는 받기에 실패한다. */
     private final Map<URI, String> bodies = new HashMap<>();
 
-    /** 캐시는 {@code dir/tables}에 두고, 표는 가짜 사이트에서 받는다. */
+    /** 캐시는 {@code dir/tables}·{@code dir/library.json}에 두고, 표는 가짜 사이트에서 받는다. */
     private int run(Path dir, String... args) {
         TableDownloader downloader = new TableDownloader(uri -> {
             String body = bodies.get(uri);
@@ -44,11 +46,15 @@ class CommandLineTest {
         });
         return CommandLine.run(args,
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8),
-                new TableSync(downloader, cache(dir)));
+                new TableSync(downloader, cache(dir)), library(dir));
     }
 
     private static TableCache cache(Path dir) {
         return new TableCache(dir.resolve("tables"));
+    }
+
+    private static LibraryCache library(Path dir) {
+        return new LibraryCache(dir.resolve("library.json"));
     }
 
     /** 표준 출력. 줄바꿈은 OS와 상관없이 {@code \n}으로 맞춘다. */
@@ -151,6 +157,98 @@ class CommandLineTest {
         assertTrue(out().contains("  st: 받음 1개\n"));
         assertTrue(out().contains("  sl: 없음 (offline)\n"));
         assertTrue(out().contains("Version: st8\n"));
+    }
+
+    // ---- 스캔 ----
+
+    /** {@code dir/bms}에 7키 채보 1개와 5키 채보 1개를 만든다. */
+    private static Path bmsFolder(Path dir) throws IOException {
+        Path song = Files.createDirectories(dir.resolve("bms/[아티스트] 黒鳶"));
+        Files.writeString(song.resolve("seven.bms"), "#TITLE Seven\n#00118:01");
+        Files.writeString(song.resolve("five.bme"), "#TITLE Five\n#00111:01");
+        return dir.resolve("bms");
+    }
+
+    @Test
+    void scanPrintsSummaryAndSavesCache(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+
+        assertEquals(CommandLine.OK, run(dir, "--scan", bms.toString()));
+
+        assertTrue(out().contains("스캔한 폴더: 1개\n  " + bms.toAbsolutePath() + "\n"));
+        assertTrue(out().contains("채보: 2개 (새로 읽음 2, 캐시 0)\n7키: 1개\n캐시에서 뺀 파일: 0개\n"));
+        assertTrue(out().contains("읽지 못한 파일·폴더: 0개\n"));
+        assertEquals(2, library(dir).load().files().size());
+        assertEquals("", err());
+    }
+
+    @Test
+    void rescanUsesCache(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+        run(dir, "--scan", bms.toString());
+        out.reset();
+
+        assertEquals(CommandLine.OK, run(dir, "--scan", bms.toString()));
+
+        assertTrue(out().contains("채보: 2개 (새로 읽음 0, 캐시 2)"));
+    }
+
+    @Test
+    void scanKeepsOnlyGivenFolders(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+        Path other = Files.createDirectories(dir.resolve("other"));
+        Files.writeString(other.resolve("a.bms"), "#00118:01");
+        run(dir, "--scan", bms.toString(), other.toString());
+        out.reset();
+
+        assertEquals(CommandLine.OK, run(dir, "--scan", other.toString()));
+
+        assertTrue(out().contains("채보: 1개 (새로 읽음 0, 캐시 1)\n7키: 1개\n캐시에서 뺀 파일: 2개\n"));
+        assertEquals(1, library(dir).load().files().size());
+    }
+
+    @Test
+    void scanWithoutFolderPrintsUsage(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--scan"));
+        assertTrue(err().startsWith("사용법:"));
+    }
+
+    @Test
+    void scanMissingFolderFailsWithoutSaving(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+
+        assertEquals(CommandLine.FAILED, run(dir, "--scan", bms.toString(), dir.resolve("none").toString()));
+
+        assertTrue(err().startsWith("폴더를 찾을 수 없음: "));
+        assertEquals("", out());
+        assertFalse(Files.exists(dir.resolve("library.json")));
+    }
+
+    @Test
+    void scanFileInsteadOfFolderFails(@TempDir Path dir) throws IOException {
+        Path file = Files.writeString(dir.resolve("a.bms"), "#00118:01");
+
+        assertEquals(CommandLine.FAILED, run(dir, "--scan", file.toString()));
+        assertTrue(err().startsWith("폴더가 아님: "));
+    }
+
+    @Test
+    void scanExplainsQuestionMarkInPath(@TempDir Path dir) {
+        // 코드 페이지에 없는 글자가 '?'로 바뀐 인자 (Windows에서는 경로로 쓸 수 없는 글자라 잘못된 경로로 나온다)
+        assertEquals(CommandLine.FAILED, run(dir, "--scan", dir + "/[うまるつふり] ?鳶"));
+        assertTrue(err().contains("명령줄에서 글자가 깨진 것일 수 있습니다"));
+    }
+
+    @Test
+    void scanRecoversFromBrokenCache(@TempDir Path dir) throws IOException {
+        Path bms = bmsFolder(dir);
+        Files.writeString(dir.resolve("library.json"), "broken");
+
+        assertEquals(CommandLine.OK, run(dir, "--scan", bms.toString()));
+
+        assertTrue(err().startsWith("스캔 캐시가 깨져서 처음부터 스캔합니다:"));
+        assertTrue(out().contains("채보: 2개 (새로 읽음 2, 캐시 0)"));
+        assertEquals(2, library(dir).load().files().size());
     }
 
     // ---- 인자 오류 ----
