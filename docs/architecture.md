@@ -62,12 +62,12 @@ bms2mania/
 | `osu` | osu 출력 | `OsuWriter`(.osu 텍스트), `TimingPoints`(빨간선·노트 시각), `OszWriter`(.osz 묶기), `OszNames`(파일 이름) |
 | `audio` | 키음을 합쳐 단일 음원 생성 | `FfmpegRunner`, `KeysoundLoader`, `Mixer`(배치·choke·정규화), `Mp3Encoder` |
 | `table` | 난이도표 | `TableDownloader`(페이지 → meta → header → data), `HttpTableFetcher`(HTTP·리다이렉트), `TableParser`(JSON), `TableCache`, `TableSync`(실패 시 캐시), `OverjoyTable`(통합 오버조이), `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 · dy7`) |
-| `library` | 폴더 스캔·검색 | `LibraryScanner`, `KeyModeDetector`(7키 판별), `LibraryCache`, `SearchService` |
+| `library` | 폴더 스캔·검색 | `LibraryEntry`(목록의 채보 하나), `KeyModeDetector`(7키 판별), `LibraryScanner`, `LibraryCache`, `SearchService` |
 | `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`(채보만 변환, 결과가 변환 리포트 역할) |
 | `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더, 출력 폴더, ffmpeg 경로) |
 | `common` | 공통 인터페이스 | `ProgressListener`, `Warning` |
 
-`audio`, `library`, `config`, `common`은 아직 구현 전이라 클래스 이름이 계획(안)이다.
+`audio`, `config`, `common`은 아직 구현 전이라 클래스 이름이 계획(안)이다. `library`는 `LibraryEntry`와 `KeyModeDetector`만 구현했고 나머지는 계획(안)이다.
 
 ---
 
