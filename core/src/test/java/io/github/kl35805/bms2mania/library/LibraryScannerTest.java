@@ -107,7 +107,7 @@ class LibraryScannerTest {
         Library first = LibraryScanner.scan(List.of(dir), Library.empty()).library();
 
         LibraryScanner.Result second = LibraryScanner.scan(List.of(dir), first, LibraryScanner.Progress.NONE,
-                path -> {
+                LibraryScanner.MissingRoots.FAIL, path -> {
                     throw new AssertionError("must not read " + path);
                 });
 
@@ -169,7 +169,7 @@ class LibraryScannerTest {
         Path b = chart(dir, "song/b.bms", "B", SEVEN_KEY);
 
         LibraryScanner.Result result = LibraryScanner.scan(List.of(dir), Library.empty(),
-                LibraryScanner.Progress.NONE, path -> {
+                LibraryScanner.Progress.NONE, LibraryScanner.MissingRoots.FAIL, path -> {
                     if (path.equals(a)) {
                         throw new IOException("locked");
                     }
@@ -209,6 +209,59 @@ class LibraryScannerTest {
         Path file = chart(dir, "a.bms", "A", SEVEN_KEY);
 
         assertThrows(NotDirectoryException.class, () -> LibraryScanner.scan(List.of(file), Library.empty()));
+    }
+
+    @Test
+    void missingRootCanBeSkippedKeepingPreviousFiles(@TempDir Path dir) throws IOException {
+        Path first = Files.createDirectories(dir.resolve("first"));
+        Path second = Files.createDirectories(dir.resolve("second"));
+        Path a = chart(first, "song/a.bms", "A", SEVEN_KEY);
+        Path b = chart(second, "song/b.bms", "B", SEVEN_KEY);
+        Path c = chart(second, "song/c.bms", "C", SEVEN_KEY);
+        Library both = LibraryScanner.scan(List.of(first, second), Library.empty()).library();
+
+        Files.move(second, dir.resolve("unplugged")); // 외장 드라이브를 뺀 것처럼
+        Path d = chart(first, "song/d.bms", "D", SEVEN_KEY);
+        LibraryScanner.Result result = LibraryScanner.scan(List.of(first, second), both,
+                LibraryScanner.Progress.NONE, LibraryScanner.MissingRoots.KEEP);
+
+        assertEquals(List.of(a, d, b, c), paths(result));
+        assertEquals(List.of(first, second), result.library().roots());
+        assertEquals(List.of(second), result.missing());
+        assertEquals(1, result.read());
+        assertEquals(1, result.reused());
+        assertEquals(2, result.kept());
+        assertEquals(0, result.removed());
+    }
+
+    @Test
+    void filesUnderExistingRootAreNotKept(@TempDir Path dir) throws IOException {
+        Path child = dir.resolve("child");
+        Path a = chart(child, "a.bms", "A", SEVEN_KEY);
+        Library first = LibraryScanner.scan(List.of(dir, child), Library.empty()).library();
+
+        Files.move(child, dir.resolve("renamed"));
+        LibraryScanner.Result result = LibraryScanner.scan(List.of(dir, child), first,
+                LibraryScanner.Progress.NONE, LibraryScanner.MissingRoots.KEEP);
+
+        // 옛 경로는 있는 등록 폴더(dir) 아래에서 방금 확인했으므로 지워진 것이다
+        assertEquals(List.of(dir.resolve("renamed/a.bms")), paths(result));
+        assertEquals(List.of(child), result.missing());
+        assertEquals(0, result.kept());
+        assertEquals(1, result.removed());
+        assertTrue(result.library().files().stream().noneMatch(file -> file.path().equals(a)));
+    }
+
+    @Test
+    void missingRootWithoutPreviousFilesMakesEmptyResult(@TempDir Path dir) throws IOException {
+        Path missing = dir.resolve("없는 폴더");
+
+        LibraryScanner.Result result = LibraryScanner.scan(List.of(missing), Library.empty(),
+                LibraryScanner.Progress.NONE, LibraryScanner.MissingRoots.KEEP);
+
+        assertEquals(List.of(), result.library().files());
+        assertEquals(List.of(missing), result.library().roots());
+        assertEquals(List.of(missing), result.missing());
     }
 
     @Test
