@@ -62,7 +62,7 @@ bms2mania/
 | `osu` | osu 출력 | `OsuWriter`(.osu 텍스트), `TimingPoints`(빨간선·노트 시각), `OszWriter`(.osz 묶기), `OszNames`(파일 이름) |
 | `audio` | 키음을 합쳐 단일 음원 생성 | `FfmpegRunner`, `KeysoundLoader`, `Mixer`(배치·choke·정규화), `Mp3Encoder` |
 | `table` | 난이도표 | `TableDownloader`(페이지 → meta → header → data), `HttpTableFetcher`(HTTP·리다이렉트), `TableParser`(JSON), `TableCache`, `TableSync`(실패 시 캐시), `OverjoyTable`(통합 오버조이), `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 · dy7`) |
-| `library` | 폴더 스캔·검색 | `LibraryEntry`(목록의 채보 하나), `KeyModeDetector`(7키 판별), `LibraryScanner`(등록 폴더 스캔·재사용), `Library`·`LibraryFile`(스캔 결과), `LibraryCache`(JSON), `SearchService`(검색), `SearchQuery`(검색어 해석), `SearchItem`(결과 한 줄) |
+| `library` | 폴더 스캔·검색 | `LibraryEntry`(목록의 채보 하나), `KeyModeDetector`(7키 판별), `LibraryScanner`(등록 폴더 스캔·재사용, 없는 폴더 처리 `MissingRoots`), `Library`·`LibraryFile`(스캔 결과), `LibraryCache`(JSON), `SearchService`(검색), `SearchQuery`(검색어 해석), `SearchItem`(결과 한 줄) |
 | `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`(채보만 변환, 결과가 변환 리포트 역할) |
 | `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더 목록, 출력 폴더, ffmpeg 경로), `SettingsStore`(JSON, 깨진 파일 보존) |
 | `common` | 공통 인터페이스 | `ProgressListener`, `Warning` |
@@ -93,7 +93,7 @@ bms2mania/
 + 폴더 관리 창: BMS 폴더 추가·삭제 (여러 개)
 ```
 
-지금은 설정 읽기·저장, 폴더 관리, 출력 폴더 선택만 동작한다. 검색칸, 다시 스캔, 표 동기화, 변환 버튼은 자리만 두고 비활성으로 보여 준다.
+지금은 설정, 폴더 관리, 스캔, 검색이 동작한다. 선택한 채보 정보, 표 동기화, 변환 버튼은 자리만 두고 비활성으로 보여 준다.
 
 ### 클래스
 
@@ -101,15 +101,22 @@ bms2mania/
 |---|---|
 | `Launcher` | 실행 시작점. 인자가 있으면 `CommandLine`, 없으면 `MainApp` |
 | `CommandLine` | 명령줄 변환·동기화·스캔·검색 |
-| `MainApp` | 메인 창: 화면 배치, 로그, 설정 저장 |
+| `MainApp` | 메인 창: 화면 배치, 백그라운드 작업, 검색, 로그, 설정 저장 |
 | `SettingsLoader` | 시작할 때 설정 읽기. 깨진 파일 보존, 저장해도 되는지 판단 (JavaFX 없이 테스트) |
 | `FolderDialog` | 폴더 관리 창 |
 | `SettingsDialog` | 설정 창 |
 | `AppFont` | 화면 글꼴 지정 |
+| `LibraryLoader` | 시작할 때 저장된 스캔 결과·난이도표 읽기 (JavaFX 없이 테스트) |
+| `LibraryLog` | 스캔 결과·난이도표 상태를 로그 줄로 (JavaFX 없이 테스트) |
+| `ChartRow` | 목록 한 줄의 글자와 정렬 순서 (JavaFX 없이 테스트) |
 
 ### 동작 원칙
 - 스캔·동기화·변환처럼 오래 걸리는 작업은 JavaFX `Task`로 백그라운드에서 실행한다.
 - 진행 상황은 core의 콜백으로 전달받는다(스캔: `LibraryScanner.Progress`). core는 JavaFX에 의존하지 않는다.
+- 백그라운드 작업 중에는 진행 막대와 상태를 보여 주고 [폴더 관리]·[다시 스캔]을 막는다. 검색용 목록 만들기(4만여 개)도 백그라운드에서 한다.
+- 검색은 입력이 0.25초 멈추면 한다. 글자마다 검색하지 않는다.
+- GUI 스캔은 없는 등록 폴더를 건너뛰고 이전 결과를 유지한다(`MissingRoots.KEEP`). 명령줄은 실패한다(`FAIL`).
+- 처음 폴더를 훑을 때는 Windows 파일 캐시가 비어 있어 느릴 수 있다. 데스크탑 6만여 개 기준으로 바뀐 파일이 없어도 처음 35.7초, 이어서 3.8초였다.
 - 폴더는 폴더 선택 창(`DirectoryChooser`)으로 고른다. 명령줄 인자와 달리 유니코드 경로를 그대로 받으므로 일본어 폴더도 깨지지 않는다.
 - 설정 파일을 읽지 못했거나 깨진 원본을 보존하지 못했으면, 원본을 덮어쓰지 않도록 그 실행에서는 저장을 막고 알린다.
 - 한국어 Windows에서 JavaFX가 시스템 글꼴(맑은 고딕)을 찾지 못해 영문이 세리프체로 나온다. 그래서 `AppFont`가 `Malgun Gothic`을 직접 지정한다.
