@@ -93,6 +93,21 @@ app\build\install\app\bin\app.bat --search <검색어...>
 - 대소문자와 전각·반각은 가리지 않습니다.
 - 결과는 앞 20개만 보여 줍니다.
 
+### 화면 (GUI)
+
+인자 없이 실행하면 화면이 뜹니다. 아직 만드는 중이라 BMS 폴더 등록과 출력 폴더 선택만 동작합니다.
+
+```bash
+# Windows
+app\build\install\app\bin\app.bat
+
+# macOS / Linux
+./app/build/install/app/bin/app
+```
+
+- BMS 폴더는 [폴더 관리]에서 여러 개 등록합니다. 폴더 선택 창으로 고르므로 일본어 폴더도 그대로 등록됩니다.
+- 설정은 `~/.bms2mania/settings.json`에 저장합니다. 파일이 깨졌으면 `settings.broken.json`으로 옮겨 두고 기본값으로 시작합니다.
+
 Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 실행은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
 
 ## 라이선스
