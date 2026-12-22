@@ -1,6 +1,9 @@
 package io.github.kl35805.bms2mania.app;
 
+import java.awt.Desktop;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -22,6 +25,7 @@ import javafx.collections.transformation.SortedList;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -34,17 +38,22 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import io.github.kl35805.bms2mania.config.AppSettings;
 import io.github.kl35805.bms2mania.config.SettingsStore;
+import io.github.kl35805.bms2mania.convert.ConversionService;
 import io.github.kl35805.bms2mania.library.Library;
 import io.github.kl35805.bms2mania.library.LibraryCache;
+import io.github.kl35805.bms2mania.library.LibraryEntry;
 import io.github.kl35805.bms2mania.library.LibraryScanner;
 import io.github.kl35805.bms2mania.library.SearchItem;
 import io.github.kl35805.bms2mania.library.SearchService;
@@ -58,9 +67,10 @@ import io.github.kl35805.bms2mania.table.TableSync;
  * bms2mania JavaFX 애플리케이션.
  * <p>
  * 화면은 위(폴더·버튼 줄), 가운데(검색칸·결과 목록), 오른쪽(선택한 채보 정보), 아래(로그)로 나뉜다.
- * 지금은 설정, 폴더 관리, 스캔, 검색이 동작한다. 선택한 채보 정보·변환·표 동기화는 다음 이슈에서 채운다.
+ * 지금은 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 채보만 변환이 동작한다. 표 동기화는 다음 이슈에서 채운다.
  * <p>
- * 스캔 결과 읽기와 스캔은 백그라운드에서 하고, 그동안 스캔·폴더 관리 버튼을 막는다.
+ * 스캔 결과 읽기, 스캔, 변환은 백그라운드에서 하고, 그동안 스캔·폴더 관리·변환 버튼을 막는다.
+ * 선택한 채보 정보 읽기도 백그라운드에서 하지만 다른 버튼은 막지 않는다.
  */
 public class MainApp extends Application {
 
@@ -94,6 +104,10 @@ public class MainApp extends Application {
     private final TableView<ChartRow> table = new TableView<>();
     private final ObservableList<ChartRow> rows = FXCollections.observableArrayList();
     private final PauseTransition searchDelay = new PauseTransition(SEARCH_DELAY);
+    private final Label detailHint = new Label();
+    private final GridPane details = new GridPane(8, 4);
+    /** 선택을 빠르게 바꿨을 때 마지막 선택의 정보만 보이도록 매기는 번호. */
+    private long detailRequest;
     private final TextArea log = new TextArea();
 
     /** 백그라운드에서 만든 목록. */
@@ -199,11 +213,28 @@ public class MainApp extends Application {
         return column;
     }
 
-    /** 오른쪽: 선택한 채보 정보와 변환 버튼. */
+    /** 오른쪽: 선택한 채보 정보, 변환, 출력 폴더 열기. */
     private VBox detailArea() {
+        Label heading = new Label("선택한 채보");
+        heading.setStyle("-fx-font-weight: bold;");
+        detailHint.setWrapText(true);
+        detailHint.managedProperty().bind(detailHint.textProperty().isNotEmpty());
+        detailHint.visibleProperty().bind(detailHint.managedProperty());
+        ColumnConstraints names = new ColumnConstraints();
+        names.setMinWidth(Region.USE_PREF_SIZE);
+        ColumnConstraints values = new ColumnConstraints();
+        values.setHgrow(Priority.ALWAYS);
+        details.getColumnConstraints().setAll(names, values);
+        table.getSelectionModel().selectedItemProperty().addListener((property, before, row) -> showDetails(row));
+        showDetails(null);
+
         Button convert = new Button("변환");
-        convert.setDisable(true); // 다음 이슈
-        VBox box = new VBox(8, new Label("선택한 채보"), new Label("목록에서 채보를 고르면 정보가 보입니다."), convert);
+        convert.disableProperty().bind(busy.or(table.getSelectionModel().selectedItemProperty().isNull()));
+        convert.setOnAction(event -> convert());
+        Button open = new Button("출력 폴더 열기");
+        open.setOnAction(event -> openOutputFolder());
+
+        VBox box = new VBox(8, heading, detailHint, details, new HBox(8, convert, open));
         box.setPadding(new Insets(8));
         box.setMinWidth(260);
         return box;
@@ -236,7 +267,7 @@ public class MainApp extends Application {
                 log("등록 폴더가 마지막 스캔 때와 다릅니다. [다시 스캔]을 누르면 지금 등록 폴더로 다시 스캔합니다.");
             }
             show(startup.listing());
-        }, "스캔 결과를 읽지 못했습니다");
+        }, failure -> log("스캔 결과를 읽지 못했습니다: " + failure));
     }
 
     /** 등록 폴더를 스캔한다. 없는 폴더는 건너뛰고 그 폴더의 이전 결과를 그대로 둔다. */
@@ -271,7 +302,7 @@ public class MainApp extends Application {
             LibraryLog.scan(scanned.result(), scanned.seconds()).forEach(this::log);
             scanned.saveError().ifPresent(this::log);
             show(scanned.listing());
-        }, "스캔 실패");
+        }, failure -> log("스캔 실패: " + failure));
     }
 
     private static Listing listing(Library library, TableIndex index) {
@@ -298,11 +329,126 @@ public class MainApp extends Application {
                 : "검색 결과가 없습니다."));
     }
 
+    /** 고른 채보의 파일을 다시 읽어 정보 칸을 채운다. 선택을 지우면 안내만 보인다. */
+    private void showDetails(ChartRow row) {
+        long request = ++detailRequest;
+        details.getChildren().clear();
+        if (row == null) {
+            detailHint.setText("목록에서 채보를 고르면 정보가 보입니다.");
+            return;
+        }
+        detailHint.setText("읽는 중…");
+        LibraryEntry entry = row.item().entry();
+        TableIndex levels = index;
+        Task<ChartDetails> task = new Task<>() {
+            @Override
+            protected ChartDetails call() throws IOException {
+                return ChartDetails.read(entry.path(), entry.hash(), levels);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            if (request == detailRequest) {
+                fillDetails(task.getValue());
+            }
+        });
+        task.setOnFailed(event -> {
+            if (request == detailRequest) {
+                detailHint.setText("파일을 읽지 못했습니다. 지워졌거나 옮겨졌으면 다시 스캔하세요: " + task.getException());
+            }
+        });
+        start(task);
+    }
+
+    private void fillDetails(ChartDetails read) {
+        detailHint.setText("");
+        int row = 0;
+        for (ChartDetails.Field field : read.fields()) {
+            Label name = new Label(field.label());
+            GridPane.setValignment(name, VPos.TOP);
+            Label value = new Label(field.value());
+            value.setWrapText(true);
+            details.addRow(row++, name, value);
+        }
+    }
+
+    /** 고른 채보를 채보만 변환한다. 출력 폴더를 정하지 않았으면 먼저 고르게 한다. */
+    private void convert() {
+        ChartRow row = table.getSelectionModel().getSelectedItem();
+        if (row == null) {
+            return;
+        }
+        Optional<Path> folder = outputFolder();
+        if (folder.isEmpty()) {
+            log("변환을 취소했습니다: 출력 폴더를 고르지 않았습니다.");
+            return;
+        }
+        Path bms = row.item().entry().path();
+        Path output = folder.get();
+        TableIndex levels = index;
+        Task<ConversionService.Result> task = new Task<>() {
+            @Override
+            protected ConversionService.Result call() throws IOException {
+                updateMessage("변환 중…");
+                return ConversionService.convertChartOnly(bms, output, levels);
+            }
+        };
+        log("변환 시작: " + row.title() + " (" + bms + ")");
+        runInBackground(task, result -> ConversionLog.lines(result).forEach(this::log), failure -> {
+            String message = "변환하지 못했습니다: " + failure;
+            log(message);
+            warn("변환 실패", message);
+        });
+    }
+
+    /** 정한 출력 폴더. 정하지 않았으면 폴더 선택 창으로 고르게 하고 설정에 저장한다. 취소하면 빈 값. */
+    private Optional<Path> outputFolder() {
+        if (settings.outputFolder().isPresent()) {
+            return settings.outputFolder();
+        }
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("출력 폴더 선택 (설정에 저장됩니다)");
+        File chosen = chooser.showDialog(stage);
+        if (chosen == null) {
+            return Optional.empty();
+        }
+        Path folder = chosen.toPath().toAbsolutePath().normalize();
+        if (save(settings.withOutputFolder(folder))) {
+            log("출력 폴더: " + folder + " (설정에 저장했습니다)");
+        }
+        return Optional.of(folder); // 저장하지 못했어도 이번 변환에는 쓴다
+    }
+
+    /** 탐색기에서 출력 폴더를 연다. 일본어 등 유니코드 경로도 열리도록 URI가 아닌 파일 경로로 연다. */
+    private void openOutputFolder() {
+        Optional<Path> folder = settings.outputFolder();
+        if (folder.isEmpty()) {
+            log("출력 폴더를 아직 정하지 않았습니다. [설정]에서 고르거나 [변환]을 누르세요.");
+            return;
+        }
+        if (!Files.isDirectory(folder.get())) {
+            log("출력 폴더가 아직 없습니다. 변환하면 만들어집니다: " + folder.get());
+            return;
+        }
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+            log("이 환경에서는 폴더를 열 수 없습니다: " + folder.get());
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            try {
+                Desktop.getDesktop().open(folder.get().toFile());
+            } catch (IOException | RuntimeException e) {
+                Platform.runLater(() -> log("출력 폴더를 열지 못했습니다: " + e));
+            }
+        }, "bms2mania-open-folder");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     /**
-     * 작업을 백그라운드 스레드에서 실행한다. 그동안 진행 막대와 상태 글자를 보여 주고 스캔·폴더 관리를 막는다.
-     * 끝나면 JavaFX 스레드에서 {@code done}을 부르고, 실패하면 로그에 남긴다.
+     * 작업을 백그라운드 스레드에서 실행한다. 그동안 진행 막대와 상태 글자를 보여 주고 스캔·폴더 관리·변환을 막는다.
+     * 끝나면 JavaFX 스레드에서 {@code done}을, 실패하면 {@code failed}를 부른다.
      */
-    private <T> void runInBackground(Task<T> task, Consumer<T> done, String failure) {
+    private <T> void runInBackground(Task<T> task, Consumer<T> done, Consumer<Throwable> failed) {
         busy.set(true);
         status.textProperty().bind(task.messageProperty());
         progress.progressProperty().bind(task.progressProperty());
@@ -313,8 +459,12 @@ public class MainApp extends Application {
         });
         task.setOnFailed(event -> {
             finish();
-            log(failure + ": " + task.getException());
+            failed.accept(task.getException());
         });
+        start(task);
+    }
+
+    private static void start(Task<?> task) {
         Thread thread = new Thread(task, "bms2mania-background");
         thread.setDaemon(true); // 창을 닫으면 작업도 끝낸다
         thread.start();
