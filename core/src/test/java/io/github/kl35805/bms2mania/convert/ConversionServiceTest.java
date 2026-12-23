@@ -1,6 +1,7 @@
 package io.github.kl35805.bms2mania.convert;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableEntry;
@@ -106,6 +109,39 @@ class ConversionServiceTest {
 
         assertEquals(first, second);
         assertEquals(before, read(second));
+    }
+
+    // ---- 인코딩 ----
+
+    /** 반각 가타카나만 있는 Shift_JIS 파일. 자동 판별은 EUC-KR로 틀린다 (알려진 한계). */
+    private static Path halfwidthKatakana(Path dir) throws IOException {
+        String text = String.join("\r\n", "#TITLE ｶﾀｶﾅ", "#ARTIST ｱｰﾃｨｽﾄ", "#00111:01");
+        return Files.write(dir.resolve("kana.bms"), text.getBytes(TextEncoding.SHIFT_JIS.charset()));
+    }
+
+    @Test
+    void detectsEncodingByDefault(@TempDir Path dir) throws IOException {
+        ConversionService.Result result = ConversionService.convertChartOnly(halfwidthKatakana(dir), dir, NO_TABLES);
+
+        assertEquals(TextEncoding.EUC_KR, result.encoding());
+        assertTrue(result.encodingDetected());
+    }
+
+    @Test
+    void chosenEncodingFixesTitleAndFileName(@TempDir Path dir) throws IOException {
+        Path bms = halfwidthKatakana(dir);
+        String md5 = ChartHash.of(Files.readAllBytes(bms)).md5();
+
+        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir, NO_TABLES,
+                Optional.of(TextEncoding.SHIFT_JIS));
+
+        assertEquals(TextEncoding.SHIFT_JIS, result.encoding());
+        assertFalse(result.encodingDetected());
+        // 해시는 원본 바이트로 구하므로 인코딩과 상관없이 같다
+        assertEquals(dir.resolve("ｱｰﾃｨｽﾄ - ｶﾀｶﾅ [Unlisted] (" + md5.substring(0, 8) + ").osz"), result.osz());
+        String osu = read(result.osz()).values().iterator().next();
+        assertTrue(osu.contains("Title:ｶﾀｶﾅ\r\n"));
+        assertTrue(osu.contains("Artist:ｱｰﾃｨｽﾄ\r\n"));
     }
 
     // ---- 결과 보고 ----
