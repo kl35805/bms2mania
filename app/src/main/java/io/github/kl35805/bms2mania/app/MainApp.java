@@ -29,6 +29,7 @@ import javafx.geometry.VPos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.SplitPane;
@@ -48,6 +49,7 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.config.AppSettings;
 import io.github.kl35805.bms2mania.config.SettingsStore;
 import io.github.kl35805.bms2mania.convert.ConversionService;
@@ -67,7 +69,8 @@ import io.github.kl35805.bms2mania.table.TableSync;
  * bms2mania JavaFX 애플리케이션.
  * <p>
  * 화면은 위(폴더·버튼 줄), 가운데(검색칸·결과 목록), 오른쪽(선택한 채보 정보), 아래(로그)로 나뉜다.
- * 지금은 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 채보만 변환이 동작한다. 표 동기화는 다음 이슈에서 채운다.
+ * 지금은 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 인코딩 직접 선택, 채보만 변환이 동작한다.
+ * 표 동기화는 다음 이슈에서 채운다.
  * <p>
  * 스캔 결과 읽기, 스캔, 변환은 백그라운드에서 하고, 그동안 스캔·폴더 관리·변환 버튼을 막는다.
  * 선택한 채보 정보 읽기도 백그라운드에서 하지만 다른 버튼은 막지 않는다.
@@ -75,6 +78,9 @@ import io.github.kl35805.bms2mania.table.TableSync;
 public class MainApp extends Application {
 
     private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    /** 인코딩 선택 칸에서 자동 판별을 뜻하는 항목. */
+    private static final String AUTO_ENCODING = "자동";
 
     /** 검색칸 입력이 이만큼 멈추면 검색한다. 글자마다 검색하지 않으려는 것이다. */
     private static final Duration SEARCH_DELAY = Duration.millis(250);
@@ -106,6 +112,8 @@ public class MainApp extends Application {
     private final PauseTransition searchDelay = new PauseTransition(SEARCH_DELAY);
     private final Label detailHint = new Label();
     private final GridPane details = new GridPane(8, 4);
+    /** 고른 채보를 읽을 인코딩. 다른 채보를 고르면 자동으로 돌아간다. */
+    private final ComboBox<String> encodingChoice = new ComboBox<>();
     /** 선택을 빠르게 바꿨을 때 마지막 선택의 정보만 보이도록 매기는 번호. */
     private long detailRequest;
     private final TextArea log = new TextArea();
@@ -213,7 +221,7 @@ public class MainApp extends Application {
         return column;
     }
 
-    /** 오른쪽: 선택한 채보 정보, 변환, 출력 폴더 열기. */
+    /** 오른쪽: 선택한 채보 정보, 인코딩 선택, 변환, 출력 폴더 열기. */
     private VBox detailArea() {
         Label heading = new Label("선택한 채보");
         heading.setStyle("-fx-font-weight: bold;");
@@ -225,7 +233,24 @@ public class MainApp extends Application {
         ColumnConstraints values = new ColumnConstraints();
         values.setHgrow(Priority.ALWAYS);
         details.getColumnConstraints().setAll(names, values);
-        table.getSelectionModel().selectedItemProperty().addListener((property, before, row) -> showDetails(row));
+        // 다른 채보를 고르면 인코딩을 자동으로 돌린다. 이미 자동이면 바로 정보를 읽는다
+        table.getSelectionModel().selectedItemProperty().addListener((property, before, row) -> {
+            if (encodingChoice.getValue().equals(AUTO_ENCODING)) {
+                showDetails(row);
+            } else {
+                encodingChoice.setValue(AUTO_ENCODING); // 아래 리스너가 정보를 다시 읽는다
+            }
+        });
+        encodingChoice.getItems().add(AUTO_ENCODING);
+        for (TextEncoding encoding : TextEncoding.values()) {
+            encodingChoice.getItems().add(encoding.displayName());
+        }
+        encodingChoice.setValue(AUTO_ENCODING);
+        encodingChoice.valueProperty().addListener(
+                (property, before, after) -> showDetails(table.getSelectionModel().getSelectedItem()));
+        encodingChoice.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        HBox encodingRow = new HBox(8, new Label("인코딩"), encodingChoice);
+        encodingRow.setAlignment(Pos.CENTER_LEFT);
         showDetails(null);
 
         Button convert = new Button("변환");
@@ -234,7 +259,7 @@ public class MainApp extends Application {
         Button open = new Button("출력 폴더 열기");
         open.setOnAction(event -> openOutputFolder());
 
-        VBox box = new VBox(8, heading, detailHint, details, new HBox(8, convert, open));
+        VBox box = new VBox(8, heading, detailHint, details, encodingRow, new HBox(8, convert, open));
         box.setPadding(new Insets(8));
         box.setMinWidth(260);
         return box;
@@ -340,10 +365,11 @@ public class MainApp extends Application {
         detailHint.setText("읽는 중…");
         LibraryEntry entry = row.item().entry();
         TableIndex levels = index;
+        Optional<TextEncoding> encoding = chosenEncoding();
         Task<ChartDetails> task = new Task<>() {
             @Override
             protected ChartDetails call() throws IOException {
-                return ChartDetails.read(entry.path(), entry.hash(), levels, Optional.empty());
+                return ChartDetails.read(entry.path(), entry.hash(), levels, encoding);
             }
         };
         task.setOnSucceeded(event -> {
@@ -371,6 +397,11 @@ public class MainApp extends Application {
         }
     }
 
+    /** 인코딩 선택 칸의 값. 자동이면 빈 값. */
+    private Optional<TextEncoding> chosenEncoding() {
+        return TextEncoding.fromName(encodingChoice.getValue());
+    }
+
     /** 고른 채보를 채보만 변환한다. 출력 폴더를 정하지 않았으면 먼저 고르게 한다. */
     private void convert() {
         ChartRow row = table.getSelectionModel().getSelectedItem();
@@ -385,14 +416,15 @@ public class MainApp extends Application {
         Path bms = row.item().entry().path();
         Path output = folder.get();
         TableIndex levels = index;
+        Optional<TextEncoding> encoding = chosenEncoding();
         Task<ConversionService.Result> task = new Task<>() {
             @Override
             protected ConversionService.Result call() throws IOException {
                 updateMessage("변환 중…");
-                return ConversionService.convertChartOnly(bms, output, levels);
+                return ConversionService.convertChartOnly(bms, output, levels, encoding);
             }
         };
-        log("변환 시작: " + row.title() + " (" + bms + ")");
+        log("변환 시작: " + bms + encoding.map(chosen -> " (인코딩 " + chosen.displayName() + ")").orElse(""));
         runInBackground(task, result -> ConversionLog.lines(result).forEach(this::log), failure -> {
             String message = "변환하지 못했습니다: " + failure;
             log(message);
