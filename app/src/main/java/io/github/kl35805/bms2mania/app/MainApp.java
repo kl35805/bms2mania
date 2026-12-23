@@ -5,7 +5,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +40,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -69,10 +72,10 @@ import io.github.kl35805.bms2mania.table.TableSync;
  * bms2mania JavaFX 애플리케이션.
  * <p>
  * 화면은 위(폴더·버튼 줄), 가운데(검색칸·결과 목록), 오른쪽(선택한 채보 정보), 아래(로그)로 나뉜다.
- * 지금은 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 인코딩 직접 선택, 채보만 변환이 동작한다.
- * 표 동기화는 다음 이슈에서 채운다.
+ * 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 인코딩 직접 선택, 채보만 변환, 표 동기화가 동작한다.
  * <p>
- * 스캔 결과 읽기, 스캔, 변환은 백그라운드에서 하고, 그동안 스캔·폴더 관리·변환 버튼을 막는다.
+ * 스캔 결과 읽기, 스캔, 변환, 표 동기화는 백그라운드에서 하고, 그동안 이 작업들의 버튼을 막는다.
+ * 한 번에 하나만 돌려서, 표 레벨이 바뀌는 동안 스캔·변환이 섞이지 않게 한다.
  * 선택한 채보 정보 읽기도 백그라운드에서 하지만 다른 버튼은 막지 않는다.
  */
 public class MainApp extends Application {
@@ -87,8 +90,8 @@ public class MainApp extends Application {
 
     private final SettingsStore store = SettingsStore.inUserHome();
     private final LibraryCache libraryCache = LibraryCache.inUserHome();
-    private final TableSync tables = new TableSync(new TableDownloader(new HttpTableFetcher()),
-            TableCache.inUserHome());
+    private final TableCache tableCache = TableCache.inUserHome();
+    private final TableSync tables = new TableSync(new TableDownloader(new HttpTableFetcher()), tableCache);
     private AppSettings settings;
     private boolean canSave;
 
@@ -103,6 +106,7 @@ public class MainApp extends Application {
 
     private Stage stage;
     private final Label folders = new Label();
+    private final Label lastSync = new Label();
     private final ProgressBar progress = new ProgressBar();
     private final Label status = new Label();
     private final TextField search = new TextField();
@@ -124,6 +128,10 @@ public class MainApp extends Application {
 
     /** 시작할 때 읽은 결과. */
     private record Startup(LibraryLoader.Loaded loaded, Listing listing) {
+    }
+
+    /** 표 동기화를 마친 결과. */
+    private record Synced(List<TableSync.Result> results, TableIndex index, Listing listing) {
     }
 
     /** 스캔을 마친 결과. */
@@ -175,8 +183,9 @@ public class MainApp extends Application {
         progress.managedProperty().bind(progress.visibleProperty());
         progress.setVisible(false);
         Button sync = new Button("표 동기화");
-        sync.setDisable(true); // 다음 이슈
-        Label lastSync = new Label("마지막: -");
+        sync.setOnAction(event -> syncTables());
+        sync.disableProperty().bind(busy);
+        showLastSync();
         Button settingsButton = new Button("설정");
         settingsButton.setOnAction(event -> editSettings());
 
@@ -292,6 +301,11 @@ public class MainApp extends Application {
                 log("등록 폴더가 마지막 스캔 때와 다릅니다. [다시 스캔]을 누르면 지금 등록 폴더로 다시 스캔합니다.");
             }
             show(startup.listing());
+            showLastSync();
+            if (SyncTimes.read(tableCache).needsSync(Instant.now())) {
+                log("받은 지 하루가 넘었거나 받은 적 없는 난이도표가 있어 새로 받습니다.");
+                syncTables();
+            }
         }, failure -> log("스캔 결과를 읽지 못했습니다: " + failure));
     }
 
@@ -330,6 +344,36 @@ public class MainApp extends Application {
         }, failure -> log("스캔 실패: " + failure));
     }
 
+    /** 받아 오는 표를 모두 새로 받고, 새 레벨로 목록과 정보 칸을 다시 만든다. 받지 못한 표는 캐시를 쓴다. */
+    private void syncTables() {
+        Library current = library;
+        Task<Synced> task = new Task<>() {
+            @Override
+            protected Synced call() {
+                updateMessage("난이도표를 받는 중…");
+                List<TableSync.Result> results = tables.syncAll();
+                TableIndex synced = TableSync.index(results);
+                updateMessage("목록을 만드는 중…");
+                return new Synced(results, synced, listing(current, synced));
+            }
+        };
+        log("난이도표 동기화 시작");
+        runInBackground(task, synced -> {
+            index = synced.index();
+            LibraryLog.tables(synced.results()).forEach(this::log);
+            show(synced.listing());
+            showLastSync();
+        }, failure -> log("난이도표 동기화 실패: " + failure));
+    }
+
+    /** 위 줄의 마지막 동기화 시각. 마우스를 올리면 표마다 시각이 보인다. */
+    private void showLastSync() {
+        SyncTimes times = SyncTimes.read(tableCache);
+        ZoneId zone = ZoneId.systemDefault();
+        lastSync.setText(times.label(zone));
+        lastSync.setTooltip(new Tooltip(times.details(zone)));
+    }
+
     private static Listing listing(Library library, TableIndex index) {
         return new Listing(library, new SearchService(library, index));
     }
@@ -346,8 +390,16 @@ public class MainApp extends Application {
         if (service == null) {
             return;
         }
+        // 목록을 바꿔도 고른 채보가 결과에 있으면 다시 고른다 (스캔·표 동기화 뒤 정보 칸 갱신)
+        Optional<Path> selected = Optional.ofNullable(table.getSelectionModel().getSelectedItem())
+                .map(row -> row.item().entry().path());
         List<SearchItem> items = service.search(search.getText());
         rows.setAll(items.stream().map(ChartRow::of).toList());
+        selected.flatMap(path -> table.getItems().stream().filter(row -> row.item().entry().path().equals(path))
+                .findFirst()).ifPresent(row -> {
+                    table.getSelectionModel().select(row);
+                    table.scrollTo(row);
+                });
         count.setText(items.size() + " / " + service.size() + "개");
         table.setPlaceholder(new Label(service.size() == 0
                 ? "스캔한 7키 채보가 없습니다. [폴더 관리]에서 BMS 폴더를 등록하세요."
@@ -477,7 +529,8 @@ public class MainApp extends Application {
     }
 
     /**
-     * 작업을 백그라운드 스레드에서 실행한다. 그동안 진행 막대와 상태 글자를 보여 주고 스캔·폴더 관리·변환을 막는다.
+     * 작업을 백그라운드 스레드에서 실행한다.
+     * 그동안 진행 막대와 상태 글자를 보여 주고 스캔·폴더 관리·변환·표 동기화를 막는다.
      * 끝나면 JavaFX 스레드에서 {@code done}을, 실패하면 {@code failed}를 부른다.
      */
     private <T> void runInBackground(Task<T> task, Consumer<T> done, Consumer<Throwable> failed) {
