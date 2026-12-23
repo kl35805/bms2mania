@@ -343,7 +343,7 @@ public class MainApp extends Application {
         Task<ChartDetails> task = new Task<>() {
             @Override
             protected ChartDetails call() throws IOException {
-                return ChartDetails.read(entry.path(), entry.hash(), levels);
+                return ChartDetails.read(entry.path(), entry.hash(), levels, Optional.empty());
             }
         };
         task.setOnSucceeded(event -> {
