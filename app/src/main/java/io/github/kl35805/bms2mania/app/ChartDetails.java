@@ -8,11 +8,13 @@ import java.util.ArrayList;
 import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import io.github.kl35805.bms2mania.bms.BmsChart;
 import io.github.kl35805.bms2mania.bms.BmsFile;
 import io.github.kl35805.bms2mania.bms.BmsParser;
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.Note;
 import io.github.kl35805.bms2mania.chart.Timing;
@@ -23,6 +25,7 @@ import io.github.kl35805.bms2mania.table.TableIndex;
  * 목록에서 고른 채보의 정보 칸에 보일 항목.
  * <p>
  * 스캔 결과가 아니라 파일을 다시 읽어, 변환할 때와 같은 방법으로 만든다. 그래서 Version은 변환 결과와 같다.
+ * 인코딩을 지정하면 그 인코딩으로 읽어, 바꾼 제목을 변환 전에 확인할 수 있다.
  * JavaFX와 떼어 두어 화면 없이 테스트한다.
  *
  * @param fields 보일 항목 (보일 순서)
@@ -53,9 +56,12 @@ record ChartDetails(List<Field> fields) {
      * @param path        BMS 파일
      * @param scannedHash 스캔했을 때의 해시 (다르면 스캔 뒤에 바뀐 것)
      * @param index       표 레벨 색인
+     * @param encoding    읽을 인코딩 (빈 값이면 자동 판별)
      */
-    static ChartDetails read(Path path, ChartHash scannedHash, TableIndex index) throws IOException {
-        BmsFile file = BmsFile.read(path);
+    static ChartDetails read(Path path, ChartHash scannedHash, TableIndex index, Optional<TextEncoding> encoding)
+            throws IOException {
+        BmsFile detected = BmsFile.read(path);
+        BmsFile file = encoding.map(detected::withEncoding).orElse(detected);
         BmsChart parsed = BmsParser.parse(file.text());
         Chart chart = Chart.from(parsed);
 
@@ -67,7 +73,8 @@ record ChartDetails(List<Field> fields) {
         fields.add(new Field("BPM", bpm(chart.timing())));
         fields.add(new Field("노트", notes(chart)));
         fields.add(new Field("인코딩", file.encoding().displayName()
-                + (file.hasMalformedText() ? " (깨진 글자 있음, 인코딩이 틀렸을 수 있음)" : "")));
+                + (file.encodingDetected() ? " (자동 판별)" : " (직접 지정)")
+                + (file.hasMalformedText() ? " · 깨진 글자 있음, 인코딩이 틀렸을 수 있음" : "")));
         if (!parsed.randomSelections().isEmpty()) {
             fields.add(new Field("#RANDOM", parsed.randomSelections().size() + "개 (1번 분기로 변환)"));
         }

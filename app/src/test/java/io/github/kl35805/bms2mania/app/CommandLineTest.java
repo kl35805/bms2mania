@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.library.LibraryCache;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableCache;
@@ -99,7 +100,7 @@ class CommandLineTest {
             assertTrue(out().contains("변환 완료: " + osz.toAbsolutePath()));
         }
         assertTrue(out().contains("난이도표:\n  sl: 없음 (offline)\n"));
-        assertTrue(out().contains("Version: Unlisted\n"));
+        assertTrue(out().contains("Version: Unlisted\n인코딩: UTF-8 (자동 판별)\n"));
         assertTrue(out().contains("버린 스크래치 노트: 1개"));
         assertTrue(out().contains("분기 선택: 1개\n  3행: #RANDOM 2 → 1\n"));
         assertTrue(out().contains("파싱 경고: 1개"));
@@ -311,6 +312,54 @@ class CommandLineTest {
 
         assertEquals(CommandLine.FAILED, run(dir, "--search", "moon"));
         assertTrue(err().startsWith("스캔 캐시가 깨졌습니다."));
+    }
+
+    // ---- --encoding ----
+
+    /** 반각 가타카나만 있는 Shift_JIS 파일. 자동 판별은 EUC-KR로 틀린다. */
+    private static Path halfwidthKatakana(Path dir) throws IOException {
+        String text = String.join("\r\n", "#TITLE ｶﾀｶﾅ", "#ARTIST ｱｰﾃｨｽﾄ", "#00111:01");
+        return Files.write(dir.resolve("kana.bms"), text.getBytes(TextEncoding.SHIFT_JIS.charset()));
+    }
+
+    @Test
+    void convertsWithChosenEncoding(@TempDir Path dir) throws IOException {
+        Path bms = halfwidthKatakana(dir);
+        Path outputDir = dir.resolve("out");
+
+        assertEquals(CommandLine.OK, run(dir, "--encoding", "shift_jis", bms.toString(), outputDir.toString()));
+
+        assertEquals("", err());
+        assertTrue(out().contains("인코딩: Shift_JIS (직접 지정)\n"));
+        String osz = "ｱｰﾃｨｽﾄ - ｶﾀｶﾅ [Unlisted] (" + md5(bms).substring(0, 8) + ").osz";
+        assertTrue(Files.isRegularFile(outputDir.resolve(osz)));
+    }
+
+    @Test
+    void encodingOptionCanComeAfterFiles(@TempDir Path dir) throws IOException {
+        Path bms = halfwidthKatakana(dir);
+
+        assertEquals(CommandLine.OK, run(dir, "--sync", bms.toString(), dir.resolve("out").toString(),
+                "--encoding", "Shift_JIS"));
+
+        assertTrue(out().contains("인코딩: Shift_JIS (직접 지정)\n"));
+    }
+
+    @Test
+    void unknownEncodingPrintsNames(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--encoding", "sjis", "a.bms", "out"));
+        assertEquals("알 수 없는 인코딩: sjis (UTF-8, Shift_JIS, EUC-KR 중 하나)", err().strip());
+        assertEquals("", out());
+    }
+
+    @Test
+    void encodingNeedsNameAndConversion(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "a.bms", "out", "--encoding"));
+        assertEquals(CommandLine.USAGE, run(dir, "--sync", "--encoding", "utf-8"));
+        assertEquals(CommandLine.USAGE, run(dir, "--scan", dir.toString(), "--encoding", "utf-8"));
+        assertEquals(CommandLine.USAGE, run(dir, "--search", "moon", "--encoding", "utf-8"));
+        assertTrue(err().startsWith("사용법:"));
+        assertEquals("", out());
     }
 
     // ---- 인자 오류 ----

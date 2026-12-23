@@ -21,6 +21,8 @@ final class ConversionLog {
         List<String> lines = new ArrayList<>();
         lines.add("변환 완료: " + result.osz().toAbsolutePath());
         lines.add("  Version: " + result.version());
+        String how = result.encodingDetected() ? " (자동 판별)" : " (직접 지정)";
+        lines.add("  인코딩: " + result.encoding().displayName() + how);
         lines.add("  버린 스크래치 노트: " + result.droppedScratch() + "개");
         list(lines, "분기 선택", result.randomSelections().stream().map(RandomSelection::message).toList());
         list(lines, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());

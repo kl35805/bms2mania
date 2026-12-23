@@ -1,6 +1,9 @@
 package io.github.kl35805.bms2mania.bms;
 
 import java.nio.charset.Charset;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Optional;
 
 /**
  * BMS 파일에서 지원하는 문자 인코딩.
@@ -35,5 +38,21 @@ public enum TextEncoding {
     /** 화면에 표시할 이름. */
     public String displayName() {
         return displayName;
+    }
+
+    /**
+     * 표시 이름으로 찾는다. 대소문자와 {@code -}·{@code _}는 가리지 않는다.
+     * 예: {@code utf-8}, {@code SHIFT_JIS}, {@code shift-jis}, {@code euc_kr}
+     *
+     * @param name 이름
+     * @return 찾은 인코딩 (없으면 빈 값)
+     */
+    public static Optional<TextEncoding> fromName(String name) {
+        String wanted = normalize(name);
+        return Arrays.stream(values()).filter(encoding -> normalize(encoding.displayName).equals(wanted)).findFirst();
+    }
+
+    private static String normalize(String name) {
+        return name.strip().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 }

@@ -9,11 +9,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.kl35805.bms2mania.bms.ChartHash;
+import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableEntry;
 import io.github.kl35805.bms2mania.table.TableIndex;
@@ -41,7 +43,7 @@ class ChartDetailsTest {
         TableIndex index = TableIndex.of(Map.of(BuiltInTable.STELLA,
                 List.of(new TableEntry(hash(path).md5(), null, "3", "黒鳶", ""))));
 
-        ChartDetails details = ChartDetails.read(path, hash(path), index);
+        ChartDetails details = ChartDetails.read(path, hash(path), index, Optional.empty());
 
         assertEquals(List.of(
                 new ChartDetails.Field("제목", "黒鳶 [INSANE]"),
@@ -50,7 +52,7 @@ class ChartDetailsTest {
                 new ChartDetails.Field("Version", "st3"),
                 new ChartDetails.Field("BPM", "120 ~ 240 (시작 120) · 정지 1개"),
                 new ChartDetails.Field("노트", "3개 (롱노트 1개) · 버릴 스크래치 1개"),
-                new ChartDetails.Field("인코딩", "Shift_JIS"),
+                new ChartDetails.Field("인코딩", "Shift_JIS (자동 판별)"),
                 new ChartDetails.Field("파일", path.toString())), details.fields());
     }
 
@@ -59,7 +61,8 @@ class ChartDetailsTest {
         Path path = bms(dir, Charset.forName("UTF-8"), "#TITLE Moon", "#BPM 150.5",
                 "#RANDOM 2", "#IF 1", "#00111:01", "#ENDIF", "#ENDRANDOM");
 
-        List<ChartDetails.Field> fields = ChartDetails.read(path, ChartHash.of(new byte[0]), NO_TABLES).fields();
+        List<ChartDetails.Field> fields = ChartDetails.read(path, ChartHash.of(new byte[0]), NO_TABLES,
+                Optional.empty()).fields();
 
         assertEquals(new ChartDetails.Field("Version", "Unlisted"), fields.get(3));
         assertEquals(new ChartDetails.Field("BPM", "150.5"), fields.get(4));
@@ -69,8 +72,23 @@ class ChartDetailsTest {
     }
 
     @Test
+    void chosenEncodingRereadsTitle(@TempDir Path dir) throws IOException {
+        // 반각 가타카나만 있는 Shift_JIS 파일. 자동 판별은 EUC-KR로 틀린다
+        Path path = bms(dir, TextEncoding.SHIFT_JIS.charset(), "#TITLE ｶﾀｶﾅ", "#ARTIST ｱｰﾃｨｽﾄ", "#00111:01");
+
+        List<ChartDetails.Field> detected = ChartDetails.read(path, hash(path), NO_TABLES, Optional.empty()).fields();
+        List<ChartDetails.Field> chosen = ChartDetails.read(path, hash(path), NO_TABLES,
+                Optional.of(TextEncoding.SHIFT_JIS)).fields();
+
+        assertEquals(new ChartDetails.Field("인코딩", "EUC-KR (자동 판별)"), detected.get(6));
+        assertEquals(new ChartDetails.Field("제목", "ｶﾀｶﾅ"), chosen.get(0));
+        assertEquals(new ChartDetails.Field("아티스트", "ｱｰﾃｨｽﾄ"), chosen.get(1));
+        assertEquals(new ChartDetails.Field("인코딩", "Shift_JIS (직접 지정)"), chosen.get(6));
+    }
+
+    @Test
     void missingFileFails(@TempDir Path dir) {
-        assertThrows(IOException.class,
-                () -> ChartDetails.read(dir.resolve("gone.bms"), ChartHash.of(new byte[0]), NO_TABLES));
+        assertThrows(IOException.class, () -> ChartDetails.read(dir.resolve("gone.bms"), ChartHash.of(new byte[0]),
+                NO_TABLES, Optional.empty()));
     }
 }

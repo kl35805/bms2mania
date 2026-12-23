@@ -7,12 +7,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import io.github.kl35805.bms2mania.bms.BmsChart;
 import io.github.kl35805.bms2mania.bms.BmsFile;
 import io.github.kl35805.bms2mania.bms.BmsParser;
 import io.github.kl35805.bms2mania.bms.ParseWarning;
 import io.github.kl35805.bms2mania.bms.RandomSelection;
+import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.osu.OsuWriter;
@@ -46,12 +48,16 @@ public final class ConversionService {
      * @param chartWarnings    채보 해석과 {@code .osu} 작성 경고 (위치 순서)
      * @param randomSelections {@code #RANDOM}에서 고른 값 (파일에 나온 순서)
      * @param droppedScratch   버린 스크래치 노트 수
+     * @param encoding         읽은 인코딩
+     * @param encodingDetected 인코딩을 자동 판별했으면 {@code true}, 직접 지정했으면 {@code false}
      */
     public record Result(Path osz, List<TableLevel> levels, List<ParseWarning> parseWarnings,
-            List<ChartWarning> chartWarnings, List<RandomSelection> randomSelections, int droppedScratch) {
+            List<ChartWarning> chartWarnings, List<RandomSelection> randomSelections, int droppedScratch,
+            TextEncoding encoding, boolean encodingDetected) {
 
         public Result {
             Objects.requireNonNull(osz);
+            Objects.requireNonNull(encoding);
             levels = List.copyOf(levels);
             parseWarnings = List.copyOf(parseWarnings);
             chartWarnings = List.copyOf(chartWarnings);
@@ -75,7 +81,23 @@ public final class ConversionService {
      * @param tables    난이도표 레벨 색인
      */
     public static Result convertChartOnly(Path bms, Path outputDir, TableIndex tables) throws IOException {
-        BmsFile file = BmsFile.read(bms);
+        return convertChartOnly(bms, outputDir, tables, Optional.empty());
+    }
+
+    /**
+     * 인코딩을 직접 지정해 채보만 변환한다. 자동 판별이 틀려 제목이 깨질 때 쓴다.
+     * 해시는 원본 바이트로 구하므로 인코딩과 상관없이 같다.
+     * 제목·아티스트와 파일 이름은 지정한 인코딩으로 읽은 값을 쓴다.
+     *
+     * @param bms       BMS 파일
+     * @param outputDir {@code .osz}를 저장할 폴더
+     * @param tables    난이도표 레벨 색인
+     * @param encoding  읽을 인코딩 (빈 값이면 자동 판별)
+     */
+    public static Result convertChartOnly(Path bms, Path outputDir, TableIndex tables,
+            Optional<TextEncoding> encoding) throws IOException {
+        BmsFile detected = BmsFile.read(bms);
+        BmsFile file = encoding.map(detected::withEncoding).orElse(detected);
         BmsChart parsed = BmsParser.parse(file.text());
         Chart chart = Chart.from(parsed);
         List<TableLevel> levels = tables.levels(file.hash());
@@ -93,6 +115,6 @@ public final class ConversionService {
         chartWarnings.sort(Comparator.comparing(ChartWarning::position));
 
         return new Result(osz, levels, parsed.warnings(), chartWarnings, parsed.randomSelections(),
-                chart.droppedScratch());
+                chart.droppedScratch(), file.encoding(), file.encodingDetected());
     }
 }

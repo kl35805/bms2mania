@@ -54,6 +54,12 @@ app\build\install\app\bin\app.bat --sync                          # 난이도표
 ./app/build/install/app/bin/app --sync
 ```
 
+제목이 깨져 나오면 인코딩을 직접 지정합니다. 이름은 `UTF-8`, `Shift_JIS`, `EUC-KR` 중 하나이고, 대소문자와 `-`·`_`는 가리지 않습니다.
+
+```bash
+app\build\install\app\bin\app.bat --encoding shift_jis <BMS 파일> <출력 폴더>
+```
+
 - 난이도 이름(Version)에는 난이도표 레벨을 적습니다. 예: `st12 · dy7`. 어느 표에도 없으면 `Unlisted`입니다.
 - 난이도표는 `~/.bms2mania/tables`에 저장해 두고 씁니다. 저장된 표가 없을 때만 새로 받습니다.
 - `--sync`만 쓰면 표를 받기만 하고, 하나라도 받지 못하면 실패(종료 코드 1)로 끝납니다.
@@ -113,7 +119,8 @@ app\build\install\app\bin\app.bat
 - 스캔 결과는 명령줄과 같은 `~/.bms2mania/library.json`을 씁니다.
 - 목록에서 채보를 고르면 오른쪽에 정보(Version, BPM, 노트 수, 인코딩 등)가 보이고, [변환]으로 채보만 변환합니다. 결과는 명령줄 변환과 같습니다.
 - 출력 폴더를 정하지 않았으면 변환할 때 고르게 하고 설정에 저장합니다. [출력 폴더 열기]로 탐색기에서 엽니다.
-- 변환 리포트(Version, 버린 스크래치, `#RANDOM` 선택, 경고)는 아래 로그 칸에 남습니다.
+- 제목이 깨져 보이면 정보 칸의 [인코딩]을 바꿉니다. 정보 칸 제목이 바로 바뀌고 변환에도 반영됩니다. 다른 채보를 고르면 [자동]으로 돌아갑니다.
+- 변환 리포트(Version, 인코딩, 버린 스크래치, `#RANDOM` 선택, 경고)는 아래 로그 칸에 남습니다.
 - 실행하면 터미널에 `Unsupported JavaFX configuration` 경고가 나오지만 동작에는 영향이 없습니다.
 
 Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 실행은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
