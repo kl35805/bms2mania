@@ -417,6 +417,26 @@ class CommandLineTest {
         assertEquals("", out());
     }
 
+    @Test
+    void wavOptionIsOnlyForKeysoundsAndNeedsAPath(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--wav", "out.wav", "a.bms", "out"));
+        assertEquals(CommandLine.USAGE, run(dir, "--keysounds", "a.bms", "--wav"));
+        assertEquals(CommandLine.USAGE, run(dir, "--keysounds", "a.bms", "--wav", " "));
+        assertEquals("", out());
+    }
+
+    @Test
+    void keysoundsWithoutFfmpegWritesNoWav(@TempDir Path dir) throws IOException {
+        Path bms = keysoundChart(dir);
+        Path wav = dir.resolve("mix.wav");
+
+        assertEquals(CommandLine.FAILED, run(dir, "--keysounds", bms.toString(),
+                "--ffmpeg", "no-such-ffmpeg-bms2mania", "--wav", wav.toString()));
+
+        assertTrue(out().contains("소리 이벤트: 3개\n"), out()); // 01, 02, 04 (03은 쓰지 않음)
+        assertFalse(Files.exists(wav));
+    }
+
     // ---- 인자 오류 ----
 
     @Test
