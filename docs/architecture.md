@@ -60,14 +60,14 @@ bms2mania/
 | `bms` | BMS 파일 읽기: 원본 바이트로 해시 계산, 인코딩 판별, 헤더·채널 파싱 | `BmsFile`(바이트·해시·인코딩), `ChartHash`(MD5·SHA-256), `EncodingDetector`(UTF-8·Shift_JIS·EUC-KR), `TextEncoding`(지원 인코딩, 이름으로 찾기), `RandomResolver`(`#RANDOM` 분기), `BmsParser`, `BmsChart`(파일 내용 그대로) |
 | `chart` | BMS를 형식 중립적인 채보 모델로 해석 | `TimingEngine`(BPM·마디 길이·STOP → `Timing`), `Timing`(위치 → ms), `NoteExtractor`(레인·롱노트), `Note`, `Position`(마디 + 분수 위치), `Chart`(메타데이터·타이밍·노트) |
 | `osu` | osu 출력 | `OsuWriter`(.osu 텍스트), `TimingPoints`(빨간선·노트 시각), `OszWriter`(.osz 묶기), `OszNames`(파일 이름) |
-| `audio` | 키음을 합쳐 단일 음원 생성 | `FfmpegRunner`, `KeysoundLoader`, `Mixer`(배치·choke·정규화), `Mp3Encoder` |
+| `audio` | 키음을 합쳐 단일 음원 생성 | `Ffmpeg`(실행 파일·프로세스), `AudioDecoder`(디코딩 인터페이스), `FfmpegDecoder`(묶음 디코딩·채널 맞추기), `Pcm`(44.1kHz 16비트 스테레오), `SoundIds`(소리를 내는 ID), `KeysoundFinder`(`#WAV` 파일 찾기), `KeysoundLoader`(동시 디코딩·실패 모으기), `Mixer`(배치·choke·정규화), `Mp3Encoder` |
 | `table` | 난이도표 | `TableDownloader`(페이지 → meta → header → data), `HttpTableFetcher`(HTTP·리다이렉트), `TableParser`(JSON), `TableCache`, `TableSync`(실패 시 캐시), `OverjoyTable`(통합 오버조이), `TableIndex`(해시 → 레벨), `LevelFormatter`(`st12 · dy7`) |
 | `library` | 폴더 스캔·검색 | `LibraryEntry`(목록의 채보 하나), `KeyModeDetector`(7키 판별), `LibraryScanner`(등록 폴더 스캔·재사용, 없는 폴더 처리 `MissingRoots`), `Library`·`LibraryFile`(스캔 결과), `LibraryCache`(JSON), `SearchService`(검색), `SearchQuery`(검색어 해석), `SearchItem`(결과 한 줄) |
 | `convert` | 위 패키지를 순서대로 엮는 변환 총괄 | `ConversionService`(채보만 변환, 인코딩 직접 지정 가능, 결과가 변환 리포트 역할) |
 | `config` | 설정 저장·로드 | `AppSettings`(BMS 폴더 목록, 출력 폴더, ffmpeg 경로), `SettingsStore`(JSON, 깨진 파일 보존) |
 | `common` | 공통 인터페이스 | `ProgressListener`, `Warning` |
 
-`audio`, `common`은 아직 구현 전이라 클래스 이름이 계획(안)이다.
+`common`과 `audio`의 `Mixer`·`Mp3Encoder`는 아직 구현 전이라 클래스 이름이 계획(안)이다.
 
 ---
 
@@ -100,7 +100,8 @@ bms2mania/
 | 클래스 | 책임 |
 |---|---|
 | `Launcher` | 실행 시작점. 인자가 있으면 `CommandLine`, 없으면 `MainApp` |
-| `CommandLine` | 명령줄 변환(`--encoding`)·동기화·스캔·검색 |
+| `CommandLine` | 명령줄 변환(`--encoding`)·동기화·스캔·검색·키음 확인 |
+| `KeysoundCheck` | `--keysounds`: 키음 찾기·디코딩 진단 (못 찾은 파일, 시간, 메모리) |
 | `MainApp` | 메인 창: 화면 배치, 백그라운드 작업, 검색, 인코딩 선택, 변환, 표 동기화, 로그, 설정 저장 |
 | `SettingsLoader` | 시작할 때 설정 읽기. 깨진 파일 보존, 저장해도 되는지 판단 (JavaFX 없이 테스트) |
 | `FolderDialog` | 폴더 관리 창 |
@@ -151,7 +152,7 @@ bms2mania/
 │   └── wrapper/                  Gradle Wrapper
 ├── buildSrc/src/main/kotlin/
 │   └── bms2mania.java-conventions.gradle.kts   공통 설정 (JDK 25 toolchain, UTF-8, JUnit)
-├── core/build.gradle.kts         java-library + 공통 설정, networkTest 작업
+├── core/build.gradle.kts         java-library + 공통 설정, networkTest·ffmpegTest 작업
 └── app/build.gradle.kts          application + JavaFX 플러그인 + 공통 설정, core 의존
 ```
 
@@ -170,6 +171,7 @@ bms2mania/
 | JSON (난이도표, 캐시, 설정) | Jackson | 3.3.0 | 적용 |
 | 인코딩 판별 | 없음 (JDK `Charset`) | – | 적용 |
 | HTTP | JDK 내장 `HttpClient` | – | 적용 |
+| 오디오 디코딩·인코딩 | ffmpeg (외부 프로그램, 동봉하지 않음) | 9.1에서 확인 | 디코딩 적용 |
 
 - 인코딩 판별은 외부 라이브러리 없이 한다. BMS에 쓰이는 인코딩을 UTF-8, Shift_JIS, EUC-KR 셋으로 좁혀서, 엄격하게 디코딩해 보고 직접 고른다.
 - 캐시(스캔 결과, 난이도표)와 설정은 **JSON 파일**로 저장한다. SQLite는 MVP 규모에 필요하지 않다.

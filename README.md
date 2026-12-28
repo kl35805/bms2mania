@@ -99,6 +99,22 @@ app\build\install\app\bin\app.bat --search <검색어...>
 - 대소문자와 전각·반각은 가리지 않습니다.
 - 결과는 앞 20개만 보여 줍니다.
 
+### 명령줄 키음 확인
+
+BMS 파일 하나의 키음을 찾아 디코딩해 봅니다. 변환은 하지 않습니다. ffmpeg가 필요합니다.
+
+```bash
+# Windows
+app\build\install\app\bin\app.bat --keysounds <BMS 파일>
+app\build\install\app\bin\app.bat --keysounds --ffmpeg <ffmpeg.exe 경로> <BMS 파일>
+
+# macOS / Linux
+./app/build/install/app/bin/app --keysounds <BMS 파일>
+```
+
+- 못 찾은 키음 파일, 디코딩하지 못한 파일, 걸린 시간, 메모리를 보여 줍니다.
+- `--ffmpeg`가 없으면 PATH에 있는 ffmpeg를 씁니다. 제목처럼 키음 파일 이름이 깨지면 `--encoding`도 쓸 수 있습니다.
+
 ### 화면 (GUI)
 
 인자 없이 실행하면 화면이 뜹니다. BMS 폴더 등록, 스캔, 검색, 채보만 변환, 난이도표 동기화가 동작합니다. 음원 포함 변환은 아직 만드는 중입니다.
