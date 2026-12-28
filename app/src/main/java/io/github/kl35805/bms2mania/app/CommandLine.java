@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.github.kl35805.bms2mania.audio.Ffmpeg;
 import io.github.kl35805.bms2mania.bms.ParseWarning;
@@ -39,7 +40,8 @@ import io.github.kl35805.bms2mania.table.TableSync;
  * <li>{@code --search [<검색어>...]}: 스캔 캐시에서 7키 채보를 찾아 앞부분을 보여 준다.</li>
  * <li>{@code --keysounds <BMS 파일>}: 키음 파일을 찾아 디코딩해 보고 결과를 보여 준다
  * ({@link KeysoundCheck}).
- * {@code --ffmpeg <경로>}로 ffmpeg를 지정하고, {@code --encoding}도 쓸 수 있다.</li>
+ * {@code --ffmpeg <경로>}로 ffmpeg를 지정하고, {@code --encoding}도 쓸 수 있다.
+ * {@code --wav <파일>}을 주면 키음을 합친 음원을 WAV로 저장한다.</li>
  * </ul>
  * 결과는 사람이 읽을 수 있게 출력하고, 성공 여부는 종료 코드로 알린다.
  * 출력 스트림, 난이도표, 스캔 캐시를 인자로 받아 테스트에서 실제 캐시·네트워크 없이 확인할 수 있다.
@@ -70,6 +72,9 @@ final class CommandLine {
     /** ffmpeg 경로를 지정하는 옵션. 뒤에 경로가 온다. 없으면 PATH의 ffmpeg를 쓴다. */
     static final String FFMPEG = "--ffmpeg";
 
+    /** 키음 확인에서 합친 음원을 저장할 WAV 파일을 지정하는 옵션. 뒤에 경로가 온다. */
+    static final String WAV = "--wav";
+
     /** 검색 결과를 보여 줄 최대 개수. */
     static final int SHOWN_RESULTS = 20;
 
@@ -80,18 +85,20 @@ final class CommandLine {
      * 인자 {@code [--sync] [--encoding <인코딩>] <BMS 파일> <출력 폴더>}, {@code --sync},
      * {@code --scan <폴더>...},
      * {@code --search [<검색어>...]},
-     * {@code --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] <BMS 파일>}
+     * {@code --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] [--wav <파일>]
+     * <BMS 파일>}
      * 중 하나를 실행하고 종료 코드를 돌려준다.
-     * {@code --encoding}은 변환과 키음 확인에서만, {@code --ffmpeg}는 키음 확인에서만 쓸 수 있고, 위치는 어디든
-     * 된다.
+     * {@code --encoding}은 변환과 키음 확인에서만, {@code --ffmpeg}와 {@code --wav}는
+     * 키음 확인에서만 쓸 수 있고, 위치는 어디든 된다.
      */
     static int run(String[] args, PrintStream out, PrintStream err, TableSync tables, LibraryCache library) {
         List<String> rest = new ArrayList<>(Arrays.asList(args));
-        if (!rest.isEmpty() && (rest.getLast().equals(ENCODING) || rest.getLast().equals(FFMPEG))) {
+        if (!rest.isEmpty() && List.of(ENCODING, FFMPEG, WAV).contains(rest.getLast())) {
             return usage(err); // 옵션 뒤에 값이 없다
         }
         Optional<String> encodingName = takeOption(rest, ENCODING);
         Optional<String> ffmpegPath = takeOption(rest, FFMPEG);
+        Optional<String> wavPath = takeOption(rest, WAV);
         Optional<TextEncoding> encoding = Optional.empty();
         if (encodingName.isPresent()) {
             String name = encodingName.get();
@@ -105,15 +112,17 @@ final class CommandLine {
         boolean keysounds = args.length > 0 && args[0].equals(KEYSOUNDS);
         boolean notConverting = args.length > 0 && (args[0].equals(SCAN) || args[0].equals(SEARCH)
                 || args.length == 1 && args[0].equals(SYNC));
-        if (encoding.isPresent() && notConverting || ffmpegPath.isPresent() && !keysounds) {
-            return usage(err); // --encoding은 변환과 키음 확인에서만, --ffmpeg는 키음 확인에서만 쓴다
+        boolean audioOptions = ffmpegPath.isPresent() || wavPath.isPresent();
+        if (encoding.isPresent() && notConverting || audioOptions && !keysounds) {
+            return usage(err); // --encoding은 변환과 키음 확인에서만, --ffmpeg·--wav는 키음 확인에서만 쓴다
         }
         if (keysounds) {
-            if (args.length != 2 || args[1].startsWith("--") || ffmpegPath.filter(String::isBlank).isPresent()) {
+            boolean blank = Stream.of(ffmpegPath, wavPath).anyMatch(path -> path.filter(String::isBlank).isPresent());
+            if (args.length != 2 || args[1].startsWith("--") || blank) {
                 return usage(err);
             }
             Ffmpeg ffmpeg = ffmpegPath.map(Ffmpeg::new).orElse(Ffmpeg.ON_PATH);
-            return KeysoundCheck.run(Path.of(args[1]), encoding, ffmpeg, out, err);
+            return KeysoundCheck.run(Path.of(args[1]), encoding, ffmpeg, wavPath.map(Path::of), out, err);
         }
         if (args.length > 0 && args[0].equals(SCAN)) {
             return scan(Arrays.copyOfRange(args, 1, args.length), out, err, library);
@@ -163,13 +172,14 @@ final class CommandLine {
         err.println("       bms2mania --sync");
         err.println("       bms2mania --scan <폴더> [<폴더>...]");
         err.println("       bms2mania --search [<검색어>...]");
-        err.println("       bms2mania --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] <BMS 파일>");
+        err.println("       bms2mania --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] [--wav <파일>] <BMS 파일>");
         err.println("인자가 없으면 GUI를 실행합니다.");
         err.println("--sync: 난이도표를 새로 받습니다. 파일 없이 쓰면 표만 받고 끝냅니다.");
         err.println("--encoding: 인코딩 자동 판별이 틀렸을 때 직접 지정합니다 (" + encodingNames() + ").");
         err.println("--scan: BMS 폴더들을 스캔해 캐시에 저장합니다. 이번에 준 폴더만 등록 폴더로 남습니다.");
         err.println("--search: 스캔한 7키 채보를 제목·아티스트·표 레벨(예: st12)로 찾습니다.");
         err.println("--keysounds: 키음 파일을 찾아 디코딩해 봅니다. --ffmpeg가 없으면 PATH의 ffmpeg를 씁니다.");
+        err.println("--wav: --keysounds에서 키음을 합친 음원을 WAV 파일로 저장합니다.");
 
         return USAGE;
     }

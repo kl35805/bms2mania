@@ -45,6 +45,23 @@ class ChartTest {
     }
 
     @Test
+    void collectsBgmInPositionOrder() {
+        Chart chart = chart("#00201:02", "#00101:0100", "#00101:03", "#00111:04");
+
+        // 같은 위치는 파일 순서, 노트(04)는 BGM이 아니다
+        assertEquals(List.of(new Sound(Position.start(1), 1), new Sound(Position.start(1), 3),
+                new Sound(Position.start(2), 2)), chart.bgm());
+    }
+
+    @Test
+    void keepsDroppedScratchForSounds() {
+        Chart chart = chart("#00116:05", "#00256:0607");
+
+        assertEquals(List.of(new Sound(Position.start(1), 5), new Sound(Position.start(2), 6)), chart.scratch());
+        assertEquals(2, chart.droppedScratch());
+    }
+
+    @Test
     void missingTitleAndArtistAreEmpty() {
         Chart chart = chart("#00111:01");
 

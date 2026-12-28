@@ -22,7 +22,7 @@ import io.github.kl35805.bms2mania.bms.ChannelEvent;
  * 롱노트 안(끝점 위치 포함)에 들어온 노트는 뺀다.</li>
  * </ol>
  * 짝이 없는 오브젝트 처리와 겹침 정리는 LR2(OpenLR2 {@code LR2_bmsload.cpp})를 따른다.
- * 스크래치(16, 56)도 같은 방식으로 처리한 뒤 개수만 세고 버린다.
+ * 스크래치(16, 56)도 같은 방식으로 처리한 뒤 노트에서는 빼고, 키음을 쓰도록 따로 돌려준다.
  */
 public final class NoteExtractor {
 
@@ -33,15 +33,21 @@ public final class NoteExtractor {
     /**
      * 추출 결과.
      *
-     * @param notes          노트 목록 (위치, 레인 순)
-     * @param droppedScratch 버린 스크래치 노트 수 (롱노트는 1개로 센다)
-     * @param warnings       경고 (위치 순)
+     * @param notes    노트 목록 (위치, 레인 순)
+     * @param scratch  버린 스크래치 노트 (위치 순, 롱노트는 시작점 하나)
+     * @param warnings 경고 (위치 순)
      */
-    public record Result(List<Note> notes, int droppedScratch, List<ChartWarning> warnings) {
+    public record Result(List<Note> notes, List<Sound> scratch, List<ChartWarning> warnings) {
 
         public Result {
             notes = List.copyOf(notes);
+            scratch = List.copyOf(scratch);
             warnings = List.copyOf(warnings);
+        }
+
+        /** 버린 스크래치 노트 수 (롱노트는 1개로 센다). */
+        public int droppedScratch() {
+            return scratch.size();
         }
     }
 
@@ -96,7 +102,7 @@ public final class NoteExtractor {
         }
 
         List<Note> notes = new ArrayList<>();
-        int droppedScratch = 0;
+        List<Sound> scratch = new ArrayList<>();
         for (int lane = 0; lane < KEY_CHANNELS.size(); lane++) {
             List<ChartWarning> sink = lane == SCRATCH ? ignored : warnings;
             List<Candidate> candidates = new ArrayList<>();
@@ -104,7 +110,7 @@ public final class NoteExtractor {
             pairLnObj(lane, normal.get(lane), lnObj, candidates, sink);
             List<Candidate> kept = resolveOverlaps(candidates, sink);
             if (lane == SCRATCH) {
-                droppedScratch = kept.size();
+                kept.forEach(c -> scratch.add(new Sound(c.position(), c.wav())));
             } else {
                 kept.forEach(c -> notes.add(toNote(c)));
             }
@@ -112,7 +118,8 @@ public final class NoteExtractor {
 
         notes.sort(Comparator.comparing(Note::position).thenComparingInt(Note::lane));
         warnings.sort(Comparator.comparing(ChartWarning::position));
-        return new Result(notes, droppedScratch, warnings);
+        scratch.sort(Comparator.comparing(Sound::position));
+        return new Result(notes, scratch, warnings);
     }
 
     /** 5x 오브젝트를 시간순으로 두 개씩 짝짓는다. 짝이 없는 마지막 시작점은 일반 노트가 된다. */

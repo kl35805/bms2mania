@@ -50,6 +50,15 @@ class NoteExtractorTest {
     }
 
     @Test
+    void keepsScratchStartsAfterCleanup() {
+        // 일반 2개 + 롱노트 1개(시작점만), 롱노트 끝점의 스크래치(마디 2의 1/2)는 빠진다
+        NoteExtractor.Result result = extract("#00116:0109", "#00256:0102", "#00216:0003");
+
+        assertEquals(List.of(new Sound(at(1, 0, 1), 1), new Sound(at(1, 1, 2), 9), new Sound(at(2, 0, 1), 1)),
+                result.scratch());
+    }
+
+    @Test
     void ignoresOtherChannels() {
         // 프리존, 숨김, 지뢰, 2P
         NoteExtractor.Result result = extract("#00117:01", "#00131:01", "#001D1:01", "#00121:01");
