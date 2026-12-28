@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import io.github.kl35805.bms2mania.audio.Ffmpeg;
 import io.github.kl35805.bms2mania.bms.ParseWarning;
 import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
@@ -36,6 +37,9 @@ import io.github.kl35805.bms2mania.table.TableSync;
  * <li>{@code --sync}: 난이도표만 새로 받고 끝낸다. 하나라도 받지 못하면 실패로 알린다.</li>
  * <li>{@code --scan <폴더> [<폴더>...]}: 폴더들을 등록 폴더로 보고 스캔해 캐시에 저장한다.</li>
  * <li>{@code --search [<검색어>...]}: 스캔 캐시에서 7키 채보를 찾아 앞부분을 보여 준다.</li>
+ * <li>{@code --keysounds <BMS 파일>}: 키음 파일을 찾아 디코딩해 보고 결과를 보여 준다
+ * ({@link KeysoundCheck}).
+ * {@code --ffmpeg <경로>}로 ffmpeg를 지정하고, {@code --encoding}도 쓸 수 있다.</li>
  * </ul>
  * 결과는 사람이 읽을 수 있게 출력하고, 성공 여부는 종료 코드로 알린다.
  * 출력 스트림, 난이도표, 스캔 캐시를 인자로 받아 테스트에서 실제 캐시·네트워크 없이 확인할 수 있다.
@@ -57,8 +61,14 @@ final class CommandLine {
     /** 스캔한 채보를 검색하는 옵션. */
     static final String SEARCH = "--search";
 
+    /** 키음을 찾아 디코딩해 보는 옵션. */
+    static final String KEYSOUNDS = "--keysounds";
+
     /** 변환할 때 인코딩을 직접 지정하는 옵션. 뒤에 인코딩 이름이 온다. */
     static final String ENCODING = "--encoding";
+
+    /** ffmpeg 경로를 지정하는 옵션. 뒤에 경로가 온다. 없으면 PATH의 ffmpeg를 쓴다. */
+    static final String FFMPEG = "--ffmpeg";
 
     /** 검색 결과를 보여 줄 최대 개수. */
     static final int SHOWN_RESULTS = 20;
@@ -69,19 +79,22 @@ final class CommandLine {
     /**
      * 인자 {@code [--sync] [--encoding <인코딩>] <BMS 파일> <출력 폴더>}, {@code --sync},
      * {@code --scan <폴더>...},
-     * {@code --search [<검색어>...]} 중 하나를 실행하고 종료 코드를 돌려준다.
-     * {@code --encoding}은 변환할 때만 쓸 수 있고, 위치는 어디든 된다.
+     * {@code --search [<검색어>...]},
+     * {@code --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] <BMS 파일>}
+     * 중 하나를 실행하고 종료 코드를 돌려준다.
+     * {@code --encoding}은 변환과 키음 확인에서만, {@code --ffmpeg}는 키음 확인에서만 쓸 수 있고, 위치는 어디든
+     * 된다.
      */
     static int run(String[] args, PrintStream out, PrintStream err, TableSync tables, LibraryCache library) {
         List<String> rest = new ArrayList<>(Arrays.asList(args));
+        if (!rest.isEmpty() && (rest.getLast().equals(ENCODING) || rest.getLast().equals(FFMPEG))) {
+            return usage(err); // 옵션 뒤에 값이 없다
+        }
+        Optional<String> encodingName = takeOption(rest, ENCODING);
+        Optional<String> ffmpegPath = takeOption(rest, FFMPEG);
         Optional<TextEncoding> encoding = Optional.empty();
-        int at = rest.indexOf(ENCODING);
-        if (at >= 0) {
-            if (at + 1 >= rest.size()) {
-                return usage(err);
-            }
-            String name = rest.remove(at + 1);
-            rest.remove(at);
+        if (encodingName.isPresent()) {
+            String name = encodingName.get();
             encoding = TextEncoding.fromName(name);
             if (encoding.isEmpty()) {
                 err.println("알 수 없는 인코딩: " + name + " (" + encodingNames() + " 중 하나)");
@@ -89,10 +102,18 @@ final class CommandLine {
             }
         }
         args = rest.toArray(String[]::new);
+        boolean keysounds = args.length > 0 && args[0].equals(KEYSOUNDS);
         boolean notConverting = args.length > 0 && (args[0].equals(SCAN) || args[0].equals(SEARCH)
                 || args.length == 1 && args[0].equals(SYNC));
-        if (encoding.isPresent() && notConverting) {
-            return usage(err); // --encoding은 변환할 때만 쓴다
+        if (encoding.isPresent() && notConverting || ffmpegPath.isPresent() && !keysounds) {
+            return usage(err); // --encoding은 변환과 키음 확인에서만, --ffmpeg는 키음 확인에서만 쓴다
+        }
+        if (keysounds) {
+            if (args.length != 2 || args[1].startsWith("--") || ffmpegPath.filter(String::isBlank).isPresent()) {
+                return usage(err);
+            }
+            Ffmpeg ffmpeg = ffmpegPath.map(Ffmpeg::new).orElse(Ffmpeg.ON_PATH);
+            return KeysoundCheck.run(Path.of(args[1]), encoding, ffmpeg, out, err);
         }
         if (args.length > 0 && args[0].equals(SCAN)) {
             return scan(Arrays.copyOfRange(args, 1, args.length), out, err, library);
@@ -142,13 +163,29 @@ final class CommandLine {
         err.println("       bms2mania --sync");
         err.println("       bms2mania --scan <폴더> [<폴더>...]");
         err.println("       bms2mania --search [<검색어>...]");
+        err.println("       bms2mania --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] <BMS 파일>");
         err.println("인자가 없으면 GUI를 실행합니다.");
         err.println("--sync: 난이도표를 새로 받습니다. 파일 없이 쓰면 표만 받고 끝냅니다.");
         err.println("--encoding: 인코딩 자동 판별이 틀렸을 때 직접 지정합니다 (" + encodingNames() + ").");
         err.println("--scan: BMS 폴더들을 스캔해 캐시에 저장합니다. 이번에 준 폴더만 등록 폴더로 남습니다.");
         err.println("--search: 스캔한 7키 채보를 제목·아티스트·표 레벨(예: st12)로 찾습니다.");
+        err.println("--keysounds: 키음 파일을 찾아 디코딩해 봅니다. --ffmpeg가 없으면 PATH의 ffmpeg를 씁니다.");
 
         return USAGE;
+    }
+
+    /**
+     * {@code rest}에서 옵션 {@code name}과 그 뒤의 값을 꺼낸다. 옵션이 없으면 빈 값.
+     * 뒤에 값이 없으면 빈 문자열을 돌려준다 (예: {@code --ffmpeg --encoding x}에서 x를 인코딩이 가져간 경우).
+     */
+    private static Optional<String> takeOption(List<String> rest, String name) {
+        int at = rest.indexOf(name);
+        if (at < 0) {
+            return Optional.empty();
+        }
+        String value = at + 1 < rest.size() ? rest.remove(at + 1) : "";
+        rest.remove(at);
+        return Optional.of(value);
     }
 
     /** 쓸 수 있는 인코딩 이름. 예: {@code UTF-8, Shift_JIS, EUC-KR} */

@@ -362,6 +362,61 @@ class CommandLineTest {
         assertEquals("", out());
     }
 
+    // ---- 키음 확인 ----
+
+    /** kick.wav만 있고 lost.wav는 없는 곡. 04는 #WAV 정의가 없고, 03은 쓰지 않는다. */
+    private static Path keysoundChart(Path dir) throws IOException {
+        Files.writeString(dir.resolve("kick.wav"), "");
+        return Files.writeString(dir.resolve("chart.bms"), String.join("\r\n",
+                "#WAV01 kick.wav", "#WAV02 lost.wav", "#WAV03 unused.wav", "#00101:01", "#00111:0204"));
+    }
+
+    @Test
+    void keysoundsListsMissingFilesBeforeFfmpegFails(@TempDir Path dir) throws IOException {
+        Path bms = keysoundChart(dir);
+
+        assertEquals(CommandLine.FAILED,
+                run(dir, "--keysounds", bms.toString(), "--ffmpeg", "no-such-ffmpeg-bms2mania"));
+
+        assertTrue(out().contains("소리를 내는 ID: 3개 (찾음 1, 못 찾음 1, 정의 없음 1)\n"), out());
+        assertTrue(out().contains("못 찾은 파일: 1개\n  02 lost.wav\n"), out());
+        assertTrue(err().startsWith("ffmpeg를 실행할 수 없음: no-such-ffmpeg-bms2mania"), err());
+    }
+
+    @Test
+    void keysoundsReadsNamesWithDetectedEncoding(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("黒鳶.wav"), "");
+        String text = String.join("\r\n", "#WAV01 黒鳶.wav", "#00111:01");
+        Path bms = Files.write(dir.resolve("kuro.bms"), text.getBytes(TextEncoding.SHIFT_JIS.charset()));
+
+        run(dir, "--keysounds", bms.toString(), "--ffmpeg", "no-such-ffmpeg-bms2mania");
+
+        assertTrue(out().contains("인코딩: Shift_JIS (자동 판별)\n"), out());
+        assertTrue(out().contains("(찾음 1, 못 찾음 0, 정의 없음 0)"), out());
+    }
+
+    @Test
+    void keysoundsWithMissingBmsFails(@TempDir Path dir) {
+        assertEquals(CommandLine.FAILED, run(dir, "--keysounds", dir.resolve("none.bms").toString()));
+        assertTrue(err().startsWith("BMS 파일을 찾을 수 없음:"));
+    }
+
+    @Test
+    void keysoundsNeedsOneFile(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--keysounds"));
+        assertEquals(CommandLine.USAGE, run(dir, "--keysounds", "a.bms", "b.bms"));
+        assertEquals(CommandLine.USAGE, run(dir, "--keysounds", "a.bms", "--ffmpeg"));
+        assertEquals(CommandLine.USAGE, run(dir, "--keysounds", "a.bms", "--ffmpeg", " "));
+        assertEquals("", out());
+    }
+
+    @Test
+    void ffmpegOptionIsOnlyForKeysounds(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--ffmpeg", "ffmpeg", "a.bms", "out"));
+        assertEquals(CommandLine.USAGE, run(dir, "--scan", dir.toString(), "--ffmpeg", "ffmpeg"));
+        assertEquals("", out());
+    }
+
     // ---- 인자 오류 ----
 
     @Test
