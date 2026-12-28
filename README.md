@@ -36,9 +36,9 @@ gradlew :app:run     # 프로그램 실행
 ./gradlew :app:run
 ```
 
-### 명령줄 변환 (채보만)
+### 명령줄 변환
 
-음원 없이 `.osu`만 담은 `.osz`를 만듭니다. 개발 중 osu!에서 채보를 확인하는 용도입니다.
+키음을 모두 합친 음원(mp3)까지 넣은 `.osz`를 만듭니다. ffmpeg가 필요합니다.
 
 ```bash
 # Windows
@@ -46,6 +46,7 @@ gradlew :app:installDist
 app\build\install\app\bin\app.bat <BMS 파일> <출력 폴더>          # 변환
 app\build\install\app\bin\app.bat --sync <BMS 파일> <출력 폴더>   # 난이도표를 새로 받은 뒤 변환
 app\build\install\app\bin\app.bat --sync                          # 난이도표만 새로 받기
+app\build\install\app\bin\app.bat --chart-only <BMS 파일> <출력 폴더>  # 음원 없이 채보만
 
 # macOS / Linux
 ./gradlew :app:installDist
@@ -63,6 +64,9 @@ app\build\install\app\bin\app.bat --encoding shift_jis <BMS 파일> <출력 폴�
 - 난이도 이름(Version)에는 난이도표 레벨을 적습니다. 예: `st12 · dy7`. 어느 표에도 없으면 `Unlisted`입니다.
 - 난이도표는 `~/.bms2mania/tables`에 저장해 두고 씁니다. 저장된 표가 없을 때만 새로 받습니다.
 - `--sync`만 쓰면 표를 받기만 하고, 하나라도 받지 못하면 실패(종료 코드 1)로 끝납니다.
+- ffmpeg는 PATH에 있는 것을 씁니다. 다른 ffmpeg를 쓰려면 `--ffmpeg <ffmpeg.exe 경로>`를 붙입니다. ffmpeg를 찾지 못하면 변환하지 않고 안내를 보여 줍니다.
+- `.osz`에는 osu! 기본 타격음을 끄는 무음 샘플이 들어 있습니다. osu! 설정의 "Ignore beatmap hitsounds"를 켜면 스킨 타격음이 납니다.
+- 폴더 이름에 한국어 Windows에서 쓸 수 없는 글자(예: 일본어 한자 일부)가 있으면 명령줄 경로가 `?`로 깨질 수 있습니다. 그 폴더로 `cd`한 뒤 파일 이름만 주면 됩니다.
 
 ### 명령줄 스캔
 
@@ -119,7 +123,7 @@ app\build\install\app\bin\app.bat --keysounds --wav <저장할 WAV 파일> <BMS 
 
 ### 화면 (GUI)
 
-인자 없이 실행하면 화면이 뜹니다. BMS 폴더 등록, 스캔, 검색, 채보만 변환, 난이도표 동기화가 동작합니다. 음원 포함 변환은 아직 만드는 중입니다.
+인자 없이 실행하면 화면이 뜹니다. BMS 폴더 등록, 스캔, 검색, 채보만 변환, 난이도표 동기화가 동작합니다. 화면에서 음원까지 넣는 변환은 다음 단계에서 넣습니다.
 
 ```bash
 # Windows
