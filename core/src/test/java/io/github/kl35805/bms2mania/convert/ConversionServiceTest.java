@@ -2,6 +2,7 @@ package io.github.kl35805.bms2mania.convert;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -19,6 +20,7 @@ import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.kl35805.bms2mania.audio.Ffmpeg;
 import io.github.kl35805.bms2mania.bms.ChartHash;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
@@ -66,6 +68,19 @@ class ConversionServiceTest {
         assertTrue(osu.contains("Version:Unlisted\r\nSource:\r\nTags:\r\n"));
         assertEquals(List.of(), result.levels());
         assertTrue(osu.contains("36,192,2000,1,0,0:0:0:0:\r\n")); // 120 BPM에서 마디 1 = 2000ms
+        assertTrue(result.audio().isEmpty());
+    }
+
+    @Test
+    void withAudioFailsWhenFfmpegCannotRun(@TempDir Path dir) throws IOException {
+        Path bms = bms(dir, "#TITLE Moon", "#00111:01");
+        Path out = dir.resolve("out");
+
+        IOException e = assertThrows(IOException.class, () -> ConversionService.convertWithAudio(bms, out,
+                NO_TABLES, Optional.empty(), new Ffmpeg("no-such-ffmpeg-bms2mania")));
+
+        assertTrue(e.getMessage().startsWith("cannot run ffmpeg: no-such-ffmpeg-bms2mania"), e.getMessage());
+        assertFalse(Files.exists(out)); // .osz를 만들기 전에 멈춘다
     }
 
     @Test

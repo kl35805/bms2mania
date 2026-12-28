@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,7 @@ class ConversionLogTest {
         Path osz = Path.of("out", "a.osz").toAbsolutePath();
         ConversionService.Result result = new ConversionService.Result(osz,
                 List.of(new TableLevel(BuiltInTable.STELLA, "12")), List.of(), List.of(), List.of(), 0,
-                TextEncoding.SHIFT_JIS, true);
+                TextEncoding.SHIFT_JIS, true, Optional.empty());
 
         assertEquals(List.of("변환 완료: " + osz, "  Version: st12", "  인코딩: Shift_JIS (자동 판별)",
                 "  버린 스크래치 노트: 0개", "  경고 없음"), ConversionLog.lines(result));
@@ -35,7 +36,7 @@ class ConversionLogTest {
                 List.of(new ParseWarning(3, "#00111:0", "odd length")),
                 List.of(new ChartWarning(Position.start(2), "stacked")),
                 List.of(new RandomSelection(10, "#RANDOM 2", 1), new RandomSelection(20, "#RANDOM 3", 1)), 5,
-                TextEncoding.EUC_KR, false);
+                TextEncoding.EUC_KR, false, Optional.empty());
 
         List<String> lines = ConversionLog.lines(result);
 

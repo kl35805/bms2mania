@@ -1,5 +1,6 @@
 package io.github.kl35805.bms2mania.audio;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -37,5 +38,13 @@ public record Pcm(short[] samples) {
     /** 메모리에서 차지하는 샘플 크기 (바이트). */
     public long bytes() {
         return (long) samples.length * Short.BYTES;
+    }
+
+    /** 적어도 {@code frames}만큼 길게 뒤에 무음을 붙인다. 이미 길면 그대로 돌려준다. */
+    public Pcm atLeast(int frames) {
+        if (frames() >= frames) {
+            return this;
+        }
+        return new Pcm(Arrays.copyOf(samples, frames * CHANNELS));
     }
 }

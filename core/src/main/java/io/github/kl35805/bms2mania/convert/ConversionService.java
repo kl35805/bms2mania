@@ -1,6 +1,7 @@
 package io.github.kl35805.bms2mania.convert;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import io.github.kl35805.bms2mania.audio.Ffmpeg;
+import io.github.kl35805.bms2mania.audio.SongAudio;
 import io.github.kl35805.bms2mania.bms.BmsChart;
 import io.github.kl35805.bms2mania.bms.BmsFile;
 import io.github.kl35805.bms2mania.bms.BmsParser;
@@ -17,6 +20,7 @@ import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
+import io.github.kl35805.bms2mania.osu.Hitsounds;
 import io.github.kl35805.bms2mania.osu.OsuWriter;
 import io.github.kl35805.bms2mania.osu.OszNames;
 import io.github.kl35805.bms2mania.osu.OszWriter;
@@ -30,9 +34,11 @@ import io.github.kl35805.bms2mania.table.TableLevel;
  * 파일 읽기 → 파싱 → 채보 해석 → 레벨 조회 → {@code .osu} 작성 → {@code .osz} 묶기 순서로
  * 각 단계를 잇기만 하고, 실제 처리는 각 단계의 클래스가 맡는다.
  * <p>
- * 지금은 음원 없이 {@code .osu}만 넣는 "채보만 변환"만 지원한다. 음원이 없어도 osu! stable에서 플레이할 수 있다.
- * 음원을 만들 때는 반드시 같은 BMS 파일로 만들어야 한다. 같은 곡의 다른 난이도와 음원을 공유하면
- * 난이도마다 BPM 변화가 달라 싱크가 어긋날 수 있다.
+ * 음원을 넣으면 키음을 모두 합친 {@code audio.mp3}와 기본 타격음을 끄는 무음 샘플도 넣는다
+ * ({@link SongAudio}, {@link Hitsounds}). 음원은 반드시 변환하는 BMS 파일로 만든다.
+ * 같은 곡의 다른 난이도와 음원을 공유하면 난이도마다 BPM 변화가 달라 싱크가 어긋날 수 있다.
+ * <p>
+ * "채보만 변환"은 {@code .osu}만 넣는다. 음원이 없어도 osu! stable에서 플레이할 수 있다.
  */
 public final class ConversionService {
 
@@ -50,14 +56,16 @@ public final class ConversionService {
      * @param droppedScratch   버린 스크래치 노트 수
      * @param encoding         읽은 인코딩
      * @param encodingDetected 인코딩을 자동 판별했으면 {@code true}, 직접 지정했으면 {@code false}
+     * @param audio            음원을 만든 과정 (채보만 변환했으면 빈 값)
      */
     public record Result(Path osz, List<TableLevel> levels, List<ParseWarning> parseWarnings,
             List<ChartWarning> chartWarnings, List<RandomSelection> randomSelections, int droppedScratch,
-            TextEncoding encoding, boolean encodingDetected) {
+            TextEncoding encoding, boolean encodingDetected, Optional<SongAudio.Report> audio) {
 
         public Result {
             Objects.requireNonNull(osz);
             Objects.requireNonNull(encoding);
+            Objects.requireNonNull(audio);
             levels = List.copyOf(levels);
             parseWarnings = List.copyOf(parseWarnings);
             chartWarnings = List.copyOf(chartWarnings);
@@ -96,6 +104,28 @@ public final class ConversionService {
      */
     public static Result convertChartOnly(Path bms, Path outputDir, TableIndex tables,
             Optional<TextEncoding> encoding) throws IOException {
+        return convert(bms, outputDir, tables, encoding, Optional.empty());
+    }
+
+    /**
+     * 음원까지 만들어 변환한다. 키음을 못 찾거나 디코딩하지 못해도 변환은 계속하고,
+     * 결과의 {@link Result#audio()}에 남긴다.
+     *
+     * @param bms       BMS 파일
+     * @param outputDir {@code .osz}를 저장할 폴더
+     * @param tables    난이도표 레벨 색인
+     * @param encoding  읽을 인코딩 (빈 값이면 자동 판별)
+     * @param ffmpeg    디코딩과 인코딩에 쓸 ffmpeg
+     * @throws IOException ffmpeg를 실행할 수 없을 때, 폴더나 파일을 읽고 쓰지 못했을 때,
+     *                     중단됐을 때({@link InterruptedIOException})
+     */
+    public static Result convertWithAudio(Path bms, Path outputDir, TableIndex tables,
+            Optional<TextEncoding> encoding, Ffmpeg ffmpeg) throws IOException {
+        return convert(bms, outputDir, tables, encoding, Optional.of(ffmpeg));
+    }
+
+    private static Result convert(Path bms, Path outputDir, TableIndex tables, Optional<TextEncoding> encoding,
+            Optional<Ffmpeg> ffmpeg) throws IOException {
         BmsFile detected = BmsFile.read(bms);
         BmsFile file = encoding.map(detected::withEncoding).orElse(detected);
         BmsChart parsed = BmsParser.parse(file.text());
@@ -107,14 +137,34 @@ public final class ConversionService {
         String osuName = OszNames.osuFileName(chart.artist(), chart.title(), version);
         Path osz = outputDir.resolve(OszNames.oszFileName(chart.artist(), chart.title(), version, file.hash()));
 
+        List<OszWriter.Entry> entries = new ArrayList<>();
+        entries.add(OszWriter.Entry.text(osuName, osu.text()));
+        Optional<SongAudio.Report> audio = Optional.empty();
+        if (ffmpeg.isPresent()) {
+            SongAudio.Result song = render(bms, parsed, chart, ffmpeg.get());
+            entries.add(new OszWriter.Entry(OsuWriter.AUDIO_FILENAME, song.mp3()));
+            entries.addAll(Hitsounds.silent());
+            audio = Optional.of(song.report());
+        }
+
         Files.createDirectories(outputDir);
-        OszWriter.write(osz, List.of(OszWriter.Entry.text(osuName, osu.text())));
+        OszWriter.write(osz, entries);
 
         List<ChartWarning> chartWarnings = new ArrayList<>(chart.warnings());
         chartWarnings.addAll(osu.warnings());
         chartWarnings.sort(Comparator.comparing(ChartWarning::position));
 
         return new Result(osz, levels, parsed.warnings(), chartWarnings, parsed.randomSelections(),
-                chart.droppedScratch(), file.encoding(), file.encodingDetected());
+                chart.droppedScratch(), file.encoding(), file.encodingDetected(), audio);
+    }
+
+    private static SongAudio.Result render(Path bms, BmsChart parsed, Chart chart, Ffmpeg ffmpeg)
+            throws IOException {
+        try {
+            return SongAudio.render(bms, parsed.wavs(), chart, ffmpeg);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("interrupted while making audio");
+        }
     }
 }

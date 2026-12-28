@@ -1,17 +1,14 @@
 package io.github.kl35805.bms2mania.audio;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Stream;
 
 /**
  * ffmpeg로 소리 파일을 44.1kHz 16비트 스테레오 PCM으로 바꿔 읽는다.
