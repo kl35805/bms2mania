@@ -22,6 +22,9 @@ import io.github.kl35805.bms2mania.chart.Timing;
  * <p>
  * 노트 시각은 정수 ms라서 반올림하면 순간 이동 직전에 떨어져 다른 위치에 그려질 수 있다.
  * {@link #noteTime(Position)}은 내림과 올림 중 그려지는 위치가 더 정확한 쪽을 고른다.
+ * <p>
+ * 샘플은 Normal 세트의 커스텀 1번({@code ,1,1,})이다. 0번(기본)이면 osu!가
+ * 스킨 소리를 내므로, 맵 폴더의 무음 샘플({@link Hitsounds})이 쓰이도록 1번으로 둔다.
  */
 final class TimingPoints {
 
@@ -46,7 +49,7 @@ final class TimingPoints {
 
         /** .osu의 빨간선 한 줄. */
         String line() {
-            return OsuWriter.decimal(time) + "," + OsuWriter.decimal(beatLength) + "," + meter + ",1,0,100,1,"
+            return OsuWriter.decimal(time) + "," + OsuWriter.decimal(beatLength) + "," + meter + ",1,1,100,1,"
                     + (omitFirstBarline ? 8 : 0);
         }
     }

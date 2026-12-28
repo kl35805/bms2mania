@@ -92,9 +92,9 @@ class OsuWriterTest {
         OsuWriter.Result result = write("#BPM 120", "#00103:F0", "#00211:01");
 
         assertEquals(List.of(
-                "0,500,4,1,0,100,1,0",
-                "2000,250,4,1,0,100,1,0",
-                "3000,250,4,1,0,100,1,0"), section(result, "TimingPoints"));
+                "0,500,4,1,1,100,1,0",
+                "2000,250,4,1,1,100,1,0",
+                "3000,250,4,1,1,100,1,0"), section(result, "TimingPoints"));
     }
 
     @Test
@@ -104,9 +104,9 @@ class OsuWriterTest {
                 "#00103:00780000000000000000000000000000");
 
         assertEquals(List.of(
-                "0,500,4,1,0,100,1,0",
-                "2000,1,4,1,0,100,1,0",
-                "2000.25,500,4,1,0,100,1,8"), section(result, "TimingPoints"));
+                "0,500,4,1,1,100,1,0",
+                "2000,1,4,1,1,100,1,0",
+                "2000.25,500,4,1,1,100,1,8"), section(result, "TimingPoints"));
     }
 
     @Test
@@ -115,9 +115,9 @@ class OsuWriterTest {
         OsuWriter.Result result = write("#BPM 120", "#STOP01 192", "#00109:01", "#00111:01");
 
         assertEquals(List.of(
-                "0,500,4,1,0,100,1,0",
-                "2000,999999999,4,1,0,100,1,0",
-                "4000,500,4,1,0,100,1,8"), section(result, "TimingPoints"));
+                "0,500,4,1,1,100,1,0",
+                "2000,999999999,4,1,1,100,1,0",
+                "4000,500,4,1,1,100,1,8"), section(result, "TimingPoints"));
     }
 
     // ---- 노트 ----
