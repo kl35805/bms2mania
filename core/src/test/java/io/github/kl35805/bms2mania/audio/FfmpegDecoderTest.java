@@ -1,5 +1,6 @@
 package io.github.kl35805.bms2mania.audio;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -79,5 +81,44 @@ class FfmpegDecoderTest {
         IOException e = assertThrows(IOException.class, () -> decoder.decode(broken));
 
         assertTrue(e.getMessage().startsWith("ffmpeg failed"), e.getMessage());
+    }
+
+    // ---- 한꺼번에 읽기 ----
+
+    @Test
+    void decodeAllMatchesOneByOne(@TempDir Path dir) throws IOException {
+        Path mono = Wav.constant(dir.resolve("mono.wav"), 22_050, 4_000, (short) 1000);
+        Path stereo = Wav.write(dir.resolve("stereo.wav"), 44_100, 2, new short[] { 1, 2, 3, 4, 5, 6 });
+        Path ogg = dir.resolve("黒鳶.ogg");
+        FFMPEG.run(List.of("-nostdin", "-v", "error", "-i", mono.toString(), "-c:a", "libvorbis", ogg.toString()));
+        List<Path> files = List.of(mono, stereo, ogg);
+
+        List<Pcm> all = decoder.decodeAll(files);
+
+        assertEquals(3, all.size());
+        for (int i = 0; i < files.size(); i++) {
+            assertArrayEquals(decoder.decode(files.get(i)).samples(), all.get(i).samples(), files.get(i).toString());
+        }
+    }
+
+    @Test
+    void decodeAllFailsWhenAnyFileIsBroken(@TempDir Path dir) throws IOException {
+        Path good = Wav.constant(dir.resolve("good.wav"), 44_100, 100, (short) 1);
+        Path broken = Files.writeString(dir.resolve("broken.wav"), "not audio");
+
+        assertThrows(IOException.class, () -> decoder.decodeAll(List.of(good, broken)));
+    }
+
+    @Test
+    void loaderFindsTheBrokenFileInABatch(@TempDir Path dir) throws IOException, InterruptedException {
+        Path a = Wav.constant(dir.resolve("a.wav"), 44_100, 100, (short) 1);
+        Path b = Wav.constant(dir.resolve("b.wav"), 44_100, 200, (short) 2);
+        Path broken = Files.writeString(dir.resolve("broken.wav"), "not audio");
+
+        KeysoundLoader.Result result = new KeysoundLoader(decoder, 1).load(Map.of(1, a, 2, broken, 3, b));
+
+        assertEquals(List.of(1, 3), List.copyOf(result.sounds().keySet()));
+        assertEquals(200, result.sounds().get(3).frames());
+        assertEquals(List.of(broken), List.copyOf(result.failures().keySet()));
     }
 }
