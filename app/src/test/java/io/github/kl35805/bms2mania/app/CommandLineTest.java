@@ -91,7 +91,7 @@ class CommandLineTest {
                 "#00116:01", "#00211:010"));
         Path outputDir = dir.resolve("out");
 
-        int code = run(dir, bms.toString(), outputDir.toString());
+        int code = run(dir, "--chart-only", bms.toString(), outputDir.toString());
 
         assertEquals(CommandLine.OK, code);
         assertEquals("", err());
@@ -105,6 +105,7 @@ class CommandLineTest {
         assertTrue(out().contains("분기 선택: 1개\n  3행: #RANDOM 2 → 1\n"));
         assertTrue(out().contains("파싱 경고: 1개"));
         assertTrue(out().contains("채보 경고: 0개"));
+        assertTrue(out().contains("음원: 없음 (채보만 변환)\n"));
     }
 
     @Test
@@ -112,7 +113,7 @@ class CommandLineTest {
         Path bms = chart(dir);
         cache(dir).save(BuiltInTable.STELLA, List.of(new TableEntry(md5(bms), null, "12", "Moon", "Artist")));
 
-        assertEquals(CommandLine.OK, run(dir, bms.toString(), dir.resolve("out").toString()));
+        assertEquals(CommandLine.OK, run(dir, "--chart-only", bms.toString(), dir.resolve("out").toString()));
 
         assertTrue(out().contains("  st: 캐시 1개\n"));
         assertTrue(out().contains("Version: st12\n"));
@@ -153,7 +154,7 @@ class CommandLineTest {
         cache(dir).save(BuiltInTable.STELLA, List.of(new TableEntry(md5(bms), null, "7", "", "")));
         serve(BuiltInTable.STELLA, md5(bms), "8");
 
-        assertEquals(CommandLine.OK, run(dir, "--sync", bms.toString(), dir.resolve("out").toString()));
+        assertEquals(CommandLine.OK, run(dir, "--sync", "--chart-only", bms.toString(), dir.resolve("out").toString()));
 
         assertTrue(out().contains("  st: 받음 1개\n"));
         assertTrue(out().contains("  sl: 없음 (offline)\n"));
@@ -327,7 +328,8 @@ class CommandLineTest {
         Path bms = halfwidthKatakana(dir);
         Path outputDir = dir.resolve("out");
 
-        assertEquals(CommandLine.OK, run(dir, "--encoding", "shift_jis", bms.toString(), outputDir.toString()));
+        assertEquals(CommandLine.OK, run(dir, "--encoding", "shift_jis", "--chart-only", bms.toString(),
+                outputDir.toString()));
 
         assertEquals("", err());
         assertTrue(out().contains("인코딩: Shift_JIS (직접 지정)\n"));
@@ -340,7 +342,7 @@ class CommandLineTest {
         Path bms = halfwidthKatakana(dir);
 
         assertEquals(CommandLine.OK, run(dir, "--sync", bms.toString(), dir.resolve("out").toString(),
-                "--encoding", "Shift_JIS"));
+                "--encoding", "Shift_JIS", "--chart-only"));
 
         assertTrue(out().contains("인코딩: Shift_JIS (직접 지정)\n"));
     }
@@ -359,6 +361,32 @@ class CommandLineTest {
         assertEquals(CommandLine.USAGE, run(dir, "--scan", dir.toString(), "--encoding", "utf-8"));
         assertEquals(CommandLine.USAGE, run(dir, "--search", "moon", "--encoding", "utf-8"));
         assertTrue(err().startsWith("사용법:"));
+        assertEquals("", out());
+    }
+
+    // ---- 음원 ----
+
+    @Test
+    void conversionWithoutFfmpegFailsWithHint(@TempDir Path dir) throws IOException {
+        Path bms = chart(dir);
+        Path outputDir = dir.resolve("out");
+
+        assertEquals(CommandLine.FAILED,
+                run(dir, bms.toString(), outputDir.toString(), "--ffmpeg", "no-such-ffmpeg-bms2mania"));
+
+        assertTrue(err().startsWith("ffmpeg를 실행할 수 없음: no-such-ffmpeg-bms2mania"), err());
+        assertTrue(err().contains("--chart-only"), err());
+        assertEquals("", out()); // 표를 읽기 전에 멈춘다
+        assertFalse(Files.exists(outputDir));
+    }
+
+    @Test
+    void chartOnlyIsOnlyForConversionWithoutFfmpeg(@TempDir Path dir) {
+        assertEquals(CommandLine.USAGE, run(dir, "--chart-only", "a.bms", "out", "--ffmpeg", "ffmpeg"));
+        assertEquals(CommandLine.USAGE, run(dir, "--chart-only", "--keysounds", "a.bms"));
+        assertEquals(CommandLine.USAGE, run(dir, "--chart-only", "--scan", dir.toString()));
+        assertEquals(CommandLine.USAGE, run(dir, "--chart-only", "--search", "moon"));
+        assertEquals(CommandLine.USAGE, run(dir, "--sync", "--chart-only"));
         assertEquals("", out());
     }
 
@@ -411,9 +439,11 @@ class CommandLineTest {
     }
 
     @Test
-    void ffmpegOptionIsOnlyForKeysounds(@TempDir Path dir) {
-        assertEquals(CommandLine.USAGE, run(dir, "--ffmpeg", "ffmpeg", "a.bms", "out"));
+    void ffmpegOptionIsForConversionAndKeysounds(@TempDir Path dir) {
         assertEquals(CommandLine.USAGE, run(dir, "--scan", dir.toString(), "--ffmpeg", "ffmpeg"));
+        assertEquals(CommandLine.USAGE, run(dir, "--search", "moon", "--ffmpeg", "ffmpeg"));
+        assertEquals(CommandLine.USAGE, run(dir, "--sync", "--ffmpeg", "ffmpeg"));
+        assertEquals(CommandLine.USAGE, run(dir, "a.bms", "out", "--ffmpeg", " "));
         assertEquals("", out());
     }
 

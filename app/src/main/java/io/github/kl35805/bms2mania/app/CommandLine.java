@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import io.github.kl35805.bms2mania.audio.Ffmpeg;
 import io.github.kl35805.bms2mania.bms.ParseWarning;
@@ -24,14 +23,17 @@ import io.github.kl35805.bms2mania.library.LibraryCache;
 import io.github.kl35805.bms2mania.library.LibraryScanner;
 import io.github.kl35805.bms2mania.library.SearchItem;
 import io.github.kl35805.bms2mania.library.SearchService;
+import io.github.kl35805.bms2mania.table.TableIndex;
 import io.github.kl35805.bms2mania.table.TableSync;
 
 /**
  * 명령줄 실행.
  * <p>
- * GUI 없이 BMS 파일 하나를 채보만 변환하거나, 난이도표만 새로 받거나, BMS 폴더를 스캔·검색한다.
+ * GUI 없이 BMS 파일 하나를 변환하거나, 난이도표만 새로 받거나, BMS 폴더를 스캔·검색한다.
  * <ul>
- * <li>{@code <BMS 파일> <출력 폴더>}: 난이도표는 캐시를 쓰고, 캐시가 없는 표만 받는다.
+ * <li>{@code <BMS 파일> <출력 폴더>}: 키음을 합친 음원까지 넣어 변환한다. ffmpeg는 PATH에서
+ * 찾고, {@code --ffmpeg <경로>}로 바꿀 수 있다. {@code --chart-only}를 주면 음원 없이
+ * 채보만 변환한다. 난이도표는 캐시를 쓰고, 캐시가 없는 표만 받는다.
  * {@code --encoding <인코딩>}을 함께 주면 자동 판별 대신 그 인코딩으로 읽는다.</li>
  * <li>{@code --sync <BMS 파일> <출력 폴더>}: 난이도표를 모두 새로 받은 뒤 변환한다. 받지 못한 표는 캐시를
  * 쓴다.</li>
@@ -75,6 +77,9 @@ final class CommandLine {
     /** 키음 확인에서 합친 음원을 저장할 WAV 파일을 지정하는 옵션. 뒤에 경로가 온다. */
     static final String WAV = "--wav";
 
+    /** 음원 없이 채보만 변환하는 옵션. */
+    static final String CHART_ONLY = "--chart-only";
+
     /** 검색 결과를 보여 줄 최대 개수. */
     static final int SHOWN_RESULTS = 20;
 
@@ -82,14 +87,14 @@ final class CommandLine {
     }
 
     /**
-     * 인자 {@code [--sync] [--encoding <인코딩>] <BMS 파일> <출력 폴더>}, {@code --sync},
-     * {@code --scan <폴더>...},
+     * 인자 {@code [--sync] [--chart-only] [--ffmpeg <경로>] [--encoding <인코딩>]
+     * <BMS 파일> <출력 폴더>}, {@code --sync}, {@code --scan <폴더>...},
      * {@code --search [<검색어>...]},
      * {@code --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] [--wav <파일>]
      * <BMS 파일>}
-     * 중 하나를 실행하고 종료 코드를 돌려준다.
-     * {@code --encoding}은 변환과 키음 확인에서만, {@code --ffmpeg}와 {@code --wav}는
-     * 키음 확인에서만 쓸 수 있고, 위치는 어디든 된다.
+     * 중 하나를 실행하고 종료 코드를 돌려준다. 옵션의 위치는 어디든 된다.
+     * {@code --encoding}과 {@code --ffmpeg}는 변환과 키음 확인에서만,
+     * {@code --chart-only}는 변환에서만, {@code --wav}는 키음 확인에서만 쓴다.
      */
     static int run(String[] args, PrintStream out, PrintStream err, TableSync tables, LibraryCache library) {
         List<String> rest = new ArrayList<>(Arrays.asList(args));
@@ -99,6 +104,7 @@ final class CommandLine {
         Optional<String> encodingName = takeOption(rest, ENCODING);
         Optional<String> ffmpegPath = takeOption(rest, FFMPEG);
         Optional<String> wavPath = takeOption(rest, WAV);
+        boolean chartOnly = rest.remove(CHART_ONLY);
         Optional<TextEncoding> encoding = Optional.empty();
         if (encodingName.isPresent()) {
             String name = encodingName.get();
@@ -112,16 +118,20 @@ final class CommandLine {
         boolean keysounds = args.length > 0 && args[0].equals(KEYSOUNDS);
         boolean notConverting = args.length > 0 && (args[0].equals(SCAN) || args[0].equals(SEARCH)
                 || args.length == 1 && args[0].equals(SYNC));
-        boolean audioOptions = ffmpegPath.isPresent() || wavPath.isPresent();
-        if (encoding.isPresent() && notConverting || audioOptions && !keysounds) {
-            return usage(err); // --encoding은 변환과 키음 확인에서만, --ffmpeg·--wav는 키음 확인에서만 쓴다
+        boolean converting = !keysounds && !notConverting;
+        if ((encoding.isPresent() || ffmpegPath.isPresent()) && notConverting
+                || wavPath.isPresent() && !keysounds
+                || chartOnly && (!converting || ffmpegPath.isPresent())) {
+            return usage(err); // 옵션마다 쓰는 곳이 정해져 있다 (메서드 설명 참고)
         }
+        if (ffmpegPath.filter(String::isBlank).isPresent()) {
+            return usage(err);
+        }
+        Ffmpeg ffmpeg = ffmpegPath.map(Ffmpeg::new).orElse(Ffmpeg.ON_PATH);
         if (keysounds) {
-            boolean blank = Stream.of(ffmpegPath, wavPath).anyMatch(path -> path.filter(String::isBlank).isPresent());
-            if (args.length != 2 || args[1].startsWith("--") || blank) {
+            if (args.length != 2 || args[1].startsWith("--") || wavPath.filter(String::isBlank).isPresent()) {
                 return usage(err);
             }
-            Ffmpeg ffmpeg = ffmpegPath.map(Ffmpeg::new).orElse(Ffmpeg.ON_PATH);
             return KeysoundCheck.run(Path.of(args[1]), encoding, ffmpeg, wavPath.map(Path::of), out, err);
         }
         if (args.length > 0 && args[0].equals(SCAN)) {
@@ -144,13 +154,27 @@ final class CommandLine {
             err.println("BMS 파일을 찾을 수 없음: " + bms.toAbsolutePath());
             return FAILED;
         }
+        if (!chartOnly) {
+            try {
+                ffmpeg.version();
+            } catch (IOException e) {
+                err.println("ffmpeg를 실행할 수 없음: " + ffmpeg.executable() + " (" + e.getMessage() + ")");
+                err.println("ffmpeg를 설치하거나 --ffmpeg로 ffmpeg.exe 경로를 지정해 주세요.");
+                err.println("음원 없이 채보만 변환하려면 --chart-only를 붙여 주세요.");
+                return FAILED;
+            }
+        }
 
         List<TableSync.Result> loaded = sync ? tables.syncAll() : tables.loadAll();
         printTables(out, loaded);
 
+        long start = System.nanoTime();
         ConversionService.Result result;
         try {
-            result = ConversionService.convertChartOnly(bms, outputDir, TableSync.index(loaded), encoding);
+            TableIndex index = TableSync.index(loaded);
+            result = chartOnly
+                    ? ConversionService.convertChartOnly(bms, outputDir, index, encoding)
+                    : ConversionService.convertWithAudio(bms, outputDir, index, encoding, ffmpeg);
         } catch (IOException e) {
             err.println("변환 실패: " + e);
             return FAILED;
@@ -164,21 +188,26 @@ final class CommandLine {
         printList(out, "분기 선택", result.randomSelections().stream().map(RandomSelection::message).toList());
         printList(out, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());
         printList(out, "채보 경고", result.chartWarnings().stream().map(ChartWarning::message).toList());
+        result.audio().ifPresentOrElse(audio -> ConversionLog.audio(audio).forEach(out::println),
+                () -> out.println("음원: 없음 (채보만 변환)"));
+        out.println("걸린 시간: " + String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e9) + "초");
         return OK;
     }
 
     private static int usage(PrintStream err) {
-        err.println("사용법: bms2mania [--sync] [--encoding <인코딩>] <BMS 파일> <출력 폴더>");
+        err.println("사용법: bms2mania [--sync] [--chart-only] [--ffmpeg <경로>] [--encoding <인코딩>] <BMS 파일> <출력 폴더>");
         err.println("       bms2mania --sync");
         err.println("       bms2mania --scan <폴더> [<폴더>...]");
         err.println("       bms2mania --search [<검색어>...]");
         err.println("       bms2mania --keysounds [--ffmpeg <경로>] [--encoding <인코딩>] [--wav <파일>] <BMS 파일>");
         err.println("인자가 없으면 GUI를 실행합니다.");
         err.println("--sync: 난이도표를 새로 받습니다. 파일 없이 쓰면 표만 받고 끝냅니다.");
+        err.println("--chart-only: 음원 없이 채보만 변환합니다. 지정하지 않으면 ffmpeg로 음원까지 만듭니다.");
+        err.println("--ffmpeg: 쓸 ffmpeg의 경로입니다. 지정하지 않으면 PATH의 ffmpeg를 씁니다.");
         err.println("--encoding: 인코딩 자동 판별이 틀렸을 때 직접 지정합니다 (" + encodingNames() + ").");
         err.println("--scan: BMS 폴더들을 스캔해 캐시에 저장합니다. 이번에 준 폴더만 등록 폴더로 남습니다.");
         err.println("--search: 스캔한 7키 채보를 제목·아티스트·표 레벨(예: st12)로 찾습니다.");
-        err.println("--keysounds: 키음 파일을 찾아 디코딩해 봅니다. --ffmpeg가 없으면 PATH의 ffmpeg를 씁니다.");
+        err.println("--keysounds: 키음 파일을 찾아 디코딩해 봅니다.");
         err.println("--wav: --keysounds에서 키음을 합친 음원을 WAV 파일로 저장합니다.");
 
         return USAGE;
