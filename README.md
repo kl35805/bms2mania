@@ -107,12 +107,14 @@ BMS 파일 하나의 키음을 찾아 디코딩해 봅니다. 변환은 하지 �
 # Windows
 app\build\install\app\bin\app.bat --keysounds <BMS 파일>
 app\build\install\app\bin\app.bat --keysounds --ffmpeg <ffmpeg.exe 경로> <BMS 파일>
+app\build\install\app\bin\app.bat --keysounds --wav <저장할 WAV 파일> <BMS 파일>
 
 # macOS / Linux
 ./app/build/install/app/bin/app --keysounds <BMS 파일>
 ```
 
 - 못 찾은 키음 파일, 디코딩하지 못한 파일, 걸린 시간, 메모리를 보여 줍니다.
+- `--wav`를 주면 키음을 모두 합친 음원을 WAV로 저장합니다. 소리가 넘쳐 곡 전체를 줄였다면 줄인 정도(dB)도 보여 줍니다.
 - `--ffmpeg`가 없으면 PATH에 있는 ffmpeg를 씁니다. 제목처럼 키음 파일 이름이 깨지면 `--encoding`도 쓸 수 있습니다.
 
 ### 화면 (GUI)
