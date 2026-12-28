@@ -51,13 +51,10 @@ public final class FfmpegDecoder implements AudioDecoder {
         if (files.isEmpty()) {
             return sounds;
         }
-        Path temp = Files.createTempDirectory("bms2mania-");
-        try {
-            for (List<Path> batch : batches(files, temp)) {
-                sounds.addAll(decodeBatch(batch, temp));
+        try (TempFolder temp = TempFolder.create()) {
+            for (List<Path> batch : batches(files, temp.path())) {
+                sounds.addAll(decodeBatch(batch, temp.path()));
             }
-        } finally {
-            deleteQuietly(temp);
         }
         return sounds;
     }
@@ -109,15 +106,6 @@ public final class FfmpegDecoder implements AudioDecoder {
     /** 인자 사이의 공백과 따옴표까지 넉넉히 센다. */
     private static int argsLength(List<String> args) {
         return args.stream().mapToInt(arg -> arg.length() + 3).sum();
-    }
-
-    /** 임시 폴더를 지운다. 지우지 못해도 디코딩 결과와는 상관없으므로 넘어간다. */
-    private static void deleteQuietly(Path dir) {
-        try (Stream<Path> paths = Files.walk(dir)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
-        } catch (IOException | UncheckedIOException e) {
-            // 남은 임시 파일은 OS의 임시 폴더 정리에 맡긴다
-        }
     }
 
     /** ffmpeg가 낸 WAV를 읽는다. 표준 출력(파이프)으로 받은 WAV는 크기 칸이 {@code 0xFFFFFFFF}일 수 있다. */
