@@ -1,5 +1,7 @@
 # bms2mania
 
+한국어 | [English](README.en.md)
+
 7키 BMS 채보를 osu!mania 7K 비트맵(`.osz`)으로 변환하는 Windows 프로그램입니다. 키음을 하나의 음원으로 합치고, 난이도표 레벨을 난이도 이름에 적어 줍니다.
 
 ![bms2mania 화면](docs/images/gui.png)
