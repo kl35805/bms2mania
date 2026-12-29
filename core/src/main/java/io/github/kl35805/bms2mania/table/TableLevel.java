@@ -42,6 +42,28 @@ public record TableLevel(BuiltInTable table, String level) {
         return table.symbol() + level;
     }
 
+    /**
+     * 정한 표의 레벨을 먼저 비교하는 목록 순서. 예: {@code dl}로 검색했을 때
+     * {@code sl8 · dl-2}보다 {@code sl9 · dl BEGINNER}가 먼저다.
+     * 정한 표에 레벨이 없는 채보는 그 표에서 뒤다. 정한 표끼리 같으면 {@link #LIST_ORDER}로 비교한다.
+     *
+     * @param first 먼저 비교할 표 (앞의 표부터)
+     */
+    public static Comparator<List<TableLevel>> listOrder(List<BuiltInTable> first) {
+        Comparator<List<TableLevel>> order = (a, b) -> 0;
+        for (BuiltInTable table : first) {
+            Comparator<String> levels = Comparator.nullsLast(table::compareLevels);
+            order = order.thenComparing(list -> levelIn(list, table), levels);
+        }
+        return order.thenComparing(LIST_ORDER);
+    }
+
+    /** 목록에서 그 표의 레벨. 없으면 {@code null}. */
+    private static String levelIn(List<TableLevel> levels, BuiltInTable table) {
+        return levels.stream().filter(level -> level.table() == table).map(TableLevel::level).findFirst()
+                .orElse(null);
+    }
+
     private static int compare(TableLevel a, TableLevel b) {
         int compared = a.table().compareTo(b.table());
         return compared != 0 ? compared : a.table().compareLevels(a.level(), b.level());

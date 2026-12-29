@@ -3,6 +3,7 @@ package io.github.kl35805.bms2mania.library;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -90,6 +91,25 @@ public final class SearchService {
                 .filter(target -> words.stream().allMatch(word -> matches(target, word)))
                 .map(Target::item)
                 .toList();
+    }
+
+    /**
+     * 검색어에 나온 표. 레벨 단어인 표 기호({@code dl})와 표 레벨({@code dl12})만 센다.
+     * 검색어에 나온 순서이고 같은 표는 한 번만 넣는다. 목록을 그 표의 레벨 순서로 정렬할 때 쓴다.
+     */
+    public List<BuiltInTable> tables(String query) {
+        Set<BuiltInTable> tables = new LinkedHashSet<>();
+        for (String word : joinSpacedLevels(SearchQuery.parse(query).words())) {
+            if (!levelWords.contains(word)) {
+                continue;
+            }
+            for (BuiltInTable table : BuiltInTable.values()) {
+                if (word.startsWith(SearchQuery.normalize(table.symbol()))) {
+                    tables.add(table);
+                }
+            }
+        }
+        return List.copyOf(tables);
     }
 
     /**

@@ -64,6 +64,22 @@ class TableLevelTest {
     }
 
     @Test
+    void listOrderComparesChosenTableFirst() {
+        List<TableLevel> sl8dl = List.of(level(BuiltInTable.SATELLITE, "8"), level(BuiltInTable.DELAYJOY, "-2"));
+        List<TableLevel> sl9dl = List.of(level(BuiltInTable.SATELLITE, "9"), level(BuiltInTable.DELAYJOY, "BEGINNER"));
+        List<TableLevel> dl = List.of(level(BuiltInTable.DELAYJOY, "-2"));
+        List<TableLevel> sl7 = List.of(level(BuiltInTable.SATELLITE, "7"));
+        List<List<TableLevel>> lists = new ArrayList<>(List.of(sl7, dl, sl8dl, sl9dl));
+
+        lists.sort(TableLevel.listOrder(List.of(BuiltInTable.DELAYJOY)));
+        // dl 레벨 순서, dl이 같으면 원래 순서(sl → … → dl), dl이 없으면 뒤
+        assertEquals(List.of(sl9dl, sl8dl, dl, sl7), lists);
+
+        lists.sort(TableLevel.listOrder(List.of()));
+        assertEquals(List.of(sl7, sl8dl, sl9dl, dl), lists);
+    }
+
+    @Test
     void startsWithLetterIsAsciiOnly() {
         assertTrue(TableLevel.startsWithLetter("BEGINNER"));
         assertTrue(TableLevel.startsWithLetter("beginner"));

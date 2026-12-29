@@ -125,6 +125,27 @@ class SearchServiceTest {
     }
 
     @Test
+    void tablesInQueryInOrder() {
+        SearchService service = service();
+
+        assertEquals(List.of(BuiltInTable.DELAYJOY), service.tables("dl"));
+        assertEquals(List.of(BuiltInTable.DELAYJOY, BuiltInTable.STELLA), service.tables("dl3 big st dl"));
+        assertEquals(List.of(BuiltInTable.DYSTOPIA), service.tables("ＤＹ"));
+        // 글자 단어(목록에 없는 st9), unlisted, 빈 검색어는 표가 아니다
+        assertEquals(List.of(), service.tables("st9 big love"));
+        assertEquals(List.of(), service.tables("unlisted"));
+        assertEquals(List.of(), service.tables(""));
+    }
+
+    @Test
+    void tablesInQueryWithSpacedLevel() {
+        Library library = new Library(List.of(), List.of(file("easy", "Easy Song", "A", true)));
+        TableIndex index = TableIndex.of(Map.of(BuiltInTable.DELAYJOY, List.of(level("easy", "dl BEGINNER"))));
+
+        assertEquals(List.of(BuiltInTable.DELAYJOY), new SearchService(library, index).tables("dl beginner"));
+    }
+
+    @Test
     void numberAfterSymbolIsNotJoined() {
         // "dl 3"은 dl3이 아니라 dl 표 전체 + 글자 "3"
         assertEquals(List.of(), titles(service().search("dl 3")));
