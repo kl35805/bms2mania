@@ -1,13 +1,13 @@
 # 개발 규칙
 
-bms2mania의 패키지, 브랜치, 커밋, PR 규칙입니다.
+bms2mania의 패키지, 브랜치, 커밋, PR, 주석 규칙입니다.
 
 ---
 
 ## 1. 패키지
 
-- 기준 패키지: `io.github.<깃허브아이디>.bms2mania`
-- `io.github.<깃허브아이디>`는 GitHub 계정이 보장하는 네임스페이스라 다른 프로젝트와 이름이 겹치지 않는다. 나중에 Maven Central 배포 시에도 그대로 쓸 수 있다.
+- 기준 패키지: `io.github.kl35805.bms2mania`
+- `io.github.kl35805`는 GitHub 계정이 보장하는 네임스페이스라 다른 프로젝트와 이름이 겹치지 않는다. 나중에 Maven Central 배포 시에도 그대로 쓸 수 있다.
 - 하위 패키지는 [architecture.md](./architecture.md)의 패키지 구성을 따른다.
   - `bms`, `chart`, `osu`, `audio`, `table`, `library`, `convert`, `config`, `common`
 
@@ -63,6 +63,7 @@ develop ──●──────●──────●─────●─
 
 - 모든 병합은 **Create a merge commit**으로 한다.
 - Squash 병합은 쓰지 않는다. 개발 과정을 커밋 단위로 남기는 것이 목적이기 때문이다.
+- 병합 커밋 메시지는 GitHub 기본값을 그대로 쓴다. (제목 `Merge pull request #번호 from ...`, 본문 PR 제목)
 
 ---
 
@@ -112,12 +113,22 @@ chore: .gitignore에 samples 폴더 추가
 
 ## 4. 이슈와 PR
 
-- **이슈 제목**: 무엇을 할지 한 줄로 쓴다. 예: `BMS 파서 구현`
+- **이슈 양식**: `.github/ISSUE_TEMPLATE/`의 양식을 사용한다.
+
+  | 양식 | 제목 접두어 | 라벨 | 브랜치 타입 |
+  |---|---|---|---|
+  | 기능 추가 | `[Feat]` | enhancement | `feat/` |
+  | 버그 수정 | `[Fix]` | bug | `fix/` |
+  | 기타 작업 | `[Refactor]` `[Test]` `[Docs]` `[Build]` `[Chore]` | 필요 시 | `refactor/` `test/` `docs/` `build/` `chore/` |
+
+- **이슈 제목**: `[접두어] 무엇을 할지 한 줄`로 쓴다. 예: `[Feat] BMS 파서 구현`
 - **PR 제목**: 커밋 메시지 형식을 따른다. 예: `feat(bms): BMS 파서 구현`
-- **PR 본문**
-  - 무엇을 바꿨는지
-  - 어떻게 확인했는지 (테스트, 실행 결과)
-  - `Closes #이슈번호`
+- **PR 본문**: `.github/pull_request_template.md` 양식을 따른다.
+  - 관련 이슈: `Closes #이슈번호`
+  - 변경 내용
+  - 확인 방법: 실제로 실행해 본 것만 체크
+  - 계획과 달라진 점: 이슈 계획과 다른 부분과 그 이유
+  - 체크리스트: 커밋 컨벤션, 문서 갱신, 저작물 미포함
 
 ---
 
@@ -125,3 +136,10 @@ chore: .gitignore에 samples 폴더 추가
 
 - 레포에는 **직접 만든 작은 BMS와 짧은 비프음 키음**만 올린다.
 - 실제 곡 BMS·키음은 저작물이므로 `samples/` 폴더(`.gitignore` 등록)에서만 사용한다.
+
+---
+
+## 6. 주석 (Javadoc)
+
+- 클래스와 공개 메서드에는 무엇을 하는지 한두 줄로 적는다. `@param`·`@return`은 이름만으로 알기 어려울 때만 쓴다.
+- `gradlew build`는 Javadoc도 만든다. 빠진 주석·태그는 허용하고(`-Xdoclint:all,-missing`), 깨진 `{@link}`나 잘못된 HTML이 있으면 실패한다.
