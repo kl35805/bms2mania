@@ -62,6 +62,11 @@ public record AppSettings(List<Path> bmsFolders, Optional<Path> outputFolder, Op
         return new AppSettings(bmsFolders, outputFolder, Optional.of(file));
     }
 
+    /** ffmpeg 실행 파일 지정을 지운다. 그러면 PATH의 ffmpeg를 쓴다. */
+    public AppSettings withoutFfmpeg() {
+        return new AppSettings(bmsFolders, outputFolder, Optional.empty());
+    }
+
     private static Path absolute(Path path) {
         return path.toAbsolutePath().normalize();
     }
