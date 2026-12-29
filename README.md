@@ -19,8 +19,18 @@
 
 ## 요구 환경
 
-- JDK 25
-- ffmpeg
+- 사용: Windows 64비트 (Windows 11에서 확인), ffmpeg (음원까지 넣어 변환할 때)
+- 빌드: JDK 25
+
+## 설치 (Windows)
+
+배포 zip(`bms2mania-0.1.0-windows.zip`)을 원하는 곳에 풉니다. Java는 따로 설치하지 않아도 됩니다. 배포 zip은 GitHub Releases에 올릴 예정이며, 직접 만들려면 아래 [배포 zip 만들기](#배포-zip-만들기)를 봅니다.
+
+ffmpeg는 함께 들어 있지 않으므로 따로 설치합니다. `winget install Gyan.FFmpeg` 또는 `choco install ffmpeg`로 설치할 수 있습니다. PATH에 없는 곳에 두었다면 화면의 [설정]에서 `ffmpeg.exe`를 고릅니다.
+
+- `bms2mania.exe`: 화면을 엽니다.
+- `bms2mania-cli.exe`: 명령줄로 씁니다. 사용법은 아래 [명령줄 변환](#명령줄-변환)과 같고, `app\build\install\app\bin\app.bat` 대신 `bms2mania-cli.exe`를 씁니다.
+- 설정과 캐시는 `~/.bms2mania`에 저장되므로 새 버전의 폴더로 바꿔도 그대로 남습니다.
 
 ## 빌드 및 실행
 
@@ -35,6 +45,16 @@ gradlew :app:run     # 프로그램 실행
 ./gradlew build
 ./gradlew :app:run
 ```
+
+### 배포 zip 만들기
+
+```bash
+gradlew :app:jpackageZip
+```
+
+- `app\build\distributions\bms2mania-0.1.0-windows.zip`이 생깁니다(약 45MB, 풀면 약 63MB).
+- jlink로 줄인 Java 런타임과 JavaFX가 함께 들어가서, 받는 사람은 Java를 설치하지 않아도 됩니다. ffmpeg는 넣지 않습니다.
+- 빌드한 OS용으로만 만들어집니다. Windows용은 Windows에서 만듭니다.
 
 ### 명령줄 변환
 
@@ -148,7 +168,7 @@ app\build\install\app\bin\app.bat
 - 제목이 깨져 보이면 정보 칸의 [인코딩]을 바꿉니다. 정보 칸 제목이 바로 바뀌고 변환에도 반영됩니다. 다른 채보를 고르면 [자동]으로 돌아갑니다.
 - 변환 리포트(Version, 인코딩, 버린 스크래치, `#RANDOM` 선택, 경고, 음원, 걸린 시간)는 아래 로그 칸에 남습니다.
 - 난이도표는 [표 동기화]로 언제든 새로 받습니다. 시작할 때는 마지막으로 받은 지 하루가 넘었을 때만 자동으로 받습니다. 위 줄의 "마지막"은 네 표 중 가장 오래된 시각이고, 마우스를 올리면 표마다 시각이 보입니다.
-- 실행하면 터미널에 `Unsupported JavaFX configuration` 경고가 나오지만 동작에는 영향이 없습니다.
+- `gradlew :app:run`이나 `installDist`로 실행하면 터미널에 `Unsupported JavaFX configuration` 경고가 나오지만 동작에는 영향이 없습니다. 배포 zip에서는 나오지 않습니다.
 
 Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 거치면서 한글이 깨집니다. 명령줄 실행은 위처럼 `installDist`로 만든 스크립트로 실행하세요.
 

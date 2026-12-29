@@ -15,6 +15,7 @@
 | GUI | JavaFX 25 |
 | 빌드 | Gradle (Kotlin DSL, `build.gradle.kts`) |
 | 외부 도구 | ffmpeg — **동봉하지 않음**, 사용자가 설치한 경로를 설정에서 지정 |
+| 배포 | Windows zip (jpackage 앱 폴더, 줄인 Java 런타임 포함). 설치 프로그램은 만들지 않음 |
 | 대상 클라이언트 | osu! stable. Ranked/Loved 전용 규칙(로마자 메타데이터 등)은 적용하지 않음 |
 | README | 한국어 작성, 내용 확정 후 영어 번역 추가 |
 | 라이선스 | MIT (`overjoy.json`은 난이도표 데이터라 제외) |
@@ -221,7 +222,7 @@
 - 직접 고른 인코딩을 파일별로 기억해 목록·검색 제목에도 반영하는 기능은 MVP 이후 후보다. 지금은 목록·검색 제목이 자동 판별 그대로다.
 - OR(`|`)·레벨 범위(`st9-st12`) 검색은 MVP 이후 후보다.
 - Windows에서 Java는 명령줄 인자를 시스템 코드 페이지로 받아, 거기에 없는 글자(예: 한국어 Windows의 `黒`)가 `?`로 바뀐다. CLI `--scan`은 이런 경로를 오류로 알리며, 상위 폴더를 지정하면 그 아래는 정상으로 스캔된다. GUI는 폴더 선택 창을 쓰므로 영향이 없다.
-- `installDist`의 실행 스크립트는 JavaFX를 클래스패스에 올려, 실행할 때 `Unsupported JavaFX configuration` 경고가 나온다. 동작에는 영향이 없고, 배포 방식(jlink/jpackage)을 정할 때 JavaFX를 모듈 경로로 옮긴다.
+- `installDist`의 실행 스크립트는 JavaFX를 클래스패스에 올려, 실행할 때 `Unsupported JavaFX configuration` 경고가 나온다. 동작에는 영향이 없다. 배포 zip은 JavaFX를 런타임 모듈로 넣어 경고가 없다.
 - 아주 짧은 간격으로 노트가 놓인 고속 구간(예: U9의 9888 BPM 구간)은 정수 ms 한계로 그려지는 위치가 최대 약 0.08박 어긋난다. 노트마다 빨간선으로 보정하는 방법은 후속 후보다.
 - 일괄 변환, 같은 곡 난이도 묶기, 스크래치 비율 표시, 난이도표 기준 탐색, 변환 이력 추적, osu Songs 폴더로 바로 내보내기는 MVP 이후 후보다.
 - osu! stable(BASS)이 mp3의 인코더 지연(약 25ms)을 빼고 재생하는지는 확실하지 않다. 싱크가 일정하게 어긋난다는 보고가 있으면 보정이나 ogg를 검토한다.
