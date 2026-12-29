@@ -10,6 +10,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -18,9 +19,13 @@ import java.util.function.Function;
 import javafx.animation.PauseTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.SortedList;
@@ -31,6 +36,7 @@ import javafx.geometry.VPos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
@@ -72,11 +78,13 @@ import io.github.kl35805.bms2mania.table.TableSync;
  * bms2mania JavaFX 애플리케이션.
  * <p>
  * 화면은 위(폴더·버튼 줄), 가운데(검색칸·결과 목록), 오른쪽(선택한 채보 정보), 아래(로그)로 나뉜다.
- * 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 인코딩 직접 선택, 채보만 변환, 표 동기화가 동작한다.
+ * 설정, 폴더 관리, 스캔, 검색, 선택한 채보 정보, 인코딩 직접 선택, 변환, 표 동기화가 동작한다.
+ * 변환은 기본으로 음원까지 넣고, "채보만 변환"을 켜면 음원 없이 한다.
  * <p>
  * 스캔 결과 읽기, 스캔, 변환, 표 동기화는 백그라운드에서 하고, 그동안 이 작업들의 버튼을 막는다.
  * 한 번에 하나만 돌려서, 표 레벨이 바뀌는 동안 스캔·변환이 섞이지 않게 한다.
- * 선택한 채보 정보 읽기도 백그라운드에서 하지만 다른 버튼은 막지 않는다.
+ * 선택한 채보 정보 읽기와 ffmpeg 검사도 백그라운드에서 하지만 다른 버튼은 막지 않는다.
+ * ffmpeg를 쓸 수 없으면 "채보만 변환"을 켰을 때만 변환할 수 있다.
  */
 public class MainApp extends Application {
 
@@ -121,6 +129,13 @@ public class MainApp extends Application {
     /** 선택을 빠르게 바꿨을 때 마지막 선택의 정보만 보이도록 매기는 번호. */
     private long detailRequest;
     private final TextArea log = new TextArea();
+    /** 음원 없이 변환할지. 저장하지 않으므로 켤 때마다 꺼진 상태로 시작한다. */
+    private final CheckBox chartOnly = new CheckBox("채보만 변환");
+    /** 마지막 ffmpeg 검사 결과. 검사하는 동안에는 {@code null}이다. */
+    private final ObjectProperty<FfmpegStatus> ffmpegStatus = new SimpleObjectProperty<>();
+    private final Label ffmpegInfo = new Label();
+    /** 설정을 빠르게 바꿨을 때 마지막 검사의 결과만 쓰도록 매기는 번호. */
+    private long ffmpegRequest;
 
     /** 백그라운드에서 만든 목록. */
     private record Listing(Library library, SearchService service) {
@@ -169,6 +184,7 @@ public class MainApp extends Application {
             Platform.runLater(() -> warn("설정 파일 문제", problem));
         });
         loadLibrary();
+        checkFfmpeg();
     }
 
     /** 위 줄: 등록 폴더 수, 폴더 관리, 다시 스캔, 진행 표시 | 표 동기화, 마지막 동기화, 설정. */
@@ -230,7 +246,7 @@ public class MainApp extends Application {
         return column;
     }
 
-    /** 오른쪽: 선택한 채보 정보, 인코딩 선택, 변환, 출력 폴더 열기. */
+    /** 오른쪽: 선택한 채보 정보, 인코딩 선택, 채보만 변환, ffmpeg 상태, 변환, 출력 폴더 열기. */
     private VBox detailArea() {
         Label heading = new Label("선택한 채보");
         heading.setStyle("-fx-font-weight: bold;");
@@ -262,13 +278,20 @@ public class MainApp extends Application {
         encodingRow.setAlignment(Pos.CENTER_LEFT);
         showDetails(null);
 
+        ffmpegInfo.setWrapText(true);
+        ffmpegInfo.textProperty().bind(Bindings.createStringBinding(this::ffmpegText, ffmpegStatus));
+        ffmpegInfo.styleProperty().bind(Bindings.when(ffmpegMissing()).then("-fx-text-fill: #b00020;").otherwise(""));
+
         Button convert = new Button("변환");
-        convert.disableProperty().bind(busy.or(table.getSelectionModel().selectedItemProperty().isNull()));
+        BooleanBinding noFfmpeg = chartOnly.selectedProperty().not().and(ffmpegReady().not());
+        BooleanBinding noSelection = table.getSelectionModel().selectedItemProperty().isNull();
+        convert.disableProperty().bind(busy.or(noSelection).or(noFfmpeg));
         convert.setOnAction(event -> convert());
         Button open = new Button("출력 폴더 열기");
         open.setOnAction(event -> openOutputFolder());
 
-        VBox box = new VBox(8, heading, detailHint, details, encodingRow, new HBox(8, convert, open));
+        VBox box = new VBox(8, heading, detailHint, details, encodingRow, chartOnly, ffmpegInfo,
+                new HBox(8, convert, open));
         box.setPadding(new Insets(8));
         box.setMinWidth(260);
         return box;
@@ -454,11 +477,16 @@ public class MainApp extends Application {
         return TextEncoding.fromName(encodingChoice.getValue());
     }
 
-    /** 고른 채보를 채보만 변환한다. 출력 폴더를 정하지 않았으면 먼저 고르게 한다. */
+    /**
+     * 고른 채보를 변환한다. "채보만 변환"을 켜지 않았으면 음원까지 넣는다.
+     * 출력 폴더를 정하지 않았으면 먼저 고르게 한다.
+     */
     private void convert() {
         ChartRow row = table.getSelectionModel().getSelectedItem();
-        if (row == null) {
-            return;
+        boolean withAudio = !chartOnly.isSelected();
+        FfmpegStatus ffmpeg = ffmpegStatus.get();
+        if (row == null || withAudio && (ffmpeg == null || !ffmpeg.ready())) {
+            return; // 버튼이 막혀 있어 오지 않는다
         }
         Optional<Path> folder = outputFolder();
         if (folder.isEmpty()) {
@@ -472,12 +500,24 @@ public class MainApp extends Application {
         Task<ConversionService.Result> task = new Task<>() {
             @Override
             protected ConversionService.Result call() throws IOException {
-                updateMessage("변환 중…");
-                return ConversionService.convertChartOnly(bms, output, levels, encoding);
+                if (!withAudio) {
+                    updateMessage("변환 중…");
+                    return ConversionService.convertChartOnly(bms, output, levels, encoding);
+                }
+                updateMessage("변환 중… (키음 디코딩, 믹싱, mp3 인코딩)");
+                return ConversionService.convertWithAudio(bms, output, levels, encoding, ffmpeg.ffmpeg());
             }
         };
-        log("변환 시작: " + bms + encoding.map(chosen -> " (인코딩 " + chosen.displayName() + ")").orElse(""));
-        runInBackground(task, result -> ConversionLog.lines(result).forEach(this::log), failure -> {
+        String how = withAudio ? "" : " (채보만)";
+        log("변환 시작" + how + ": " + bms + encoding.map(chosen -> " (인코딩 " + chosen.displayName() + ")").orElse(""));
+        long start = System.nanoTime();
+        runInBackground(task, result -> {
+            ConversionLog.lines(result).forEach(this::log);
+            if (result.audio().isEmpty()) {
+                log("  음원: 없음 (채보만 변환)");
+            }
+            log("  걸린 시간: " + String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e9) + "초");
+        }, failure -> {
             String message = "변환하지 못했습니다: " + failure;
             log(message);
             warn("변환 실패", message);
@@ -579,12 +619,62 @@ public class MainApp extends Application {
         });
     }
 
+    /** 설정을 저장하고, ffmpeg 경로가 바뀌었으면 다시 검사한다. */
     private void editSettings() {
         SettingsDialog.show(stage, settings).ifPresent(changed -> {
+            Optional<Path> before = settings.ffmpeg();
             if (save(changed)) {
                 log("출력 폴더: " + settings.outputFolder().map(Path::toString).orElse("(정하지 않음)"));
+                log("ffmpeg: " + settings.ffmpeg().map(Path::toString).orElse("(PATH에서 찾음)"));
+                if (!settings.ffmpeg().equals(before)) {
+                    checkFfmpeg();
+                }
             }
         });
+    }
+
+    /**
+     * 설정의 ffmpeg를 백그라운드에서 검사한다. 다른 버튼은 막지 않는다.
+     * 끝나기 전에 다시 부르면 마지막 검사의 결과만 쓴다.
+     */
+    private void checkFfmpeg() {
+        long request = ++ffmpegRequest;
+        Optional<Path> configured = settings.ffmpeg();
+        ffmpegStatus.set(null);
+        Thread.ofVirtual().name("bms2mania-ffmpeg").start(() -> {
+            FfmpegStatus checked = FfmpegStatus.check(configured);
+            Platform.runLater(() -> {
+                if (request != ffmpegRequest) {
+                    return;
+                }
+                ffmpegStatus.set(checked);
+                log(checked.describe());
+                if (!checked.ready()) {
+                    log(FfmpegStatus.HINT);
+                }
+            });
+        });
+    }
+
+    /** ffmpeg 검사를 마쳤고 쓸 수 있는지. */
+    private BooleanBinding ffmpegReady() {
+        return Bindings.createBooleanBinding(() -> ffmpegStatus.get() != null && ffmpegStatus.get().ready(),
+                ffmpegStatus);
+    }
+
+    /** ffmpeg 검사를 마쳤는데 쓸 수 없는지. */
+    private BooleanBinding ffmpegMissing() {
+        return Bindings.createBooleanBinding(() -> ffmpegStatus.get() != null && !ffmpegStatus.get().ready(),
+                ffmpegStatus);
+    }
+
+    /** 오른쪽 칸에 보일 ffmpeg 상태. */
+    private String ffmpegText() {
+        FfmpegStatus checked = ffmpegStatus.get();
+        if (checked == null) {
+            return "ffmpeg 확인 중…";
+        }
+        return checked.ready() ? checked.describe() : checked.describe() + "\n" + FfmpegStatus.HINT;
     }
 
     /** 저장에 성공하면 화면의 설정도 바꾼다. 실패하면 알리고 예전 설정을 유지한다. */
