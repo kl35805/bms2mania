@@ -1,5 +1,6 @@
 package io.github.kl35805.bms2mania.library;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -18,7 +19,8 @@ import io.github.kl35805.bms2mania.table.TableLevel;
  * <li><b>레벨 단어</b>: 목록에 있는 표 레벨({@code st12}), 표 기호({@code st}),
  * {@code unlisted}.
  * 채보의 표 레벨과 정확히 같을 때만 맞는다. {@code st1}은 {@code st12}에 맞지 않고,
- * {@code st}는 Stella에 있는 채보 전체지만 제목·아티스트의 "st"(예: Artist)에는 맞지 않는다.</li>
+ * {@code st}는 Stella에 있는 채보 전체지만 제목·아티스트의 "st"(예: Artist)에는 맞지 않는다.
+ * 화면처럼 띄어 쓴 레벨({@code dl beginner})은 붙여서({@code dlbeginner}) 본다.</li>
  * <li><b>글자 단어</b>: 그 밖의 단어. 제목이나 아티스트에 들어 있으면 맞는다.</li>
  * </ul>
  * 비교는 {@link SearchQuery#normalize(String)}로 정규화해서 하므로 대소문자와 전각·반각을 가리지 않는다.
@@ -29,6 +31,9 @@ import io.github.kl35805.bms2mania.table.TableLevel;
 public final class SearchService {
 
     private static final String UNLISTED = SearchQuery.normalize(LevelFormatter.UNLISTED);
+
+    /** 정규화한 표 기호. */
+    private static final Set<String> SYMBOLS = symbols();
 
     /**
      * 채보 하나와 미리 정규화해 둔 비교 대상: 제목·아티스트 글자와 레벨 단어.
@@ -49,9 +54,7 @@ public final class SearchService {
                 .sorted(Comparator.comparing(Target::text).thenComparing(target -> target.item().entry().path()))
                 .toList();
         Set<String> words = new HashSet<>(List.of(UNLISTED));
-        for (BuiltInTable table : BuiltInTable.values()) {
-            words.add(SearchQuery.normalize(table.symbol()));
-        }
+        words.addAll(SYMBOLS);
         targets.forEach(target -> words.addAll(target.levelWords()));
         levelWords = Set.copyOf(words);
     }
@@ -61,7 +64,7 @@ public final class SearchService {
         String text = SearchQuery.normalize(item.entry().title() + "\n" + item.entry().artist());
         Set<String> words = new HashSet<>();
         for (TableLevel level : item.levels()) {
-            words.add(SearchQuery.normalize(level.text()));
+            words.add(SearchQuery.normalize(level.tag()));
             words.add(SearchQuery.normalize(level.table().symbol()));
         }
         if (item.levels().isEmpty()) {
@@ -82,10 +85,39 @@ public final class SearchService {
 
     /** 단어가 모두 맞는 채보. 빈 검색어면 전체. */
     public List<SearchItem> search(SearchQuery query) {
+        List<String> words = joinSpacedLevels(query.words());
         return targets.stream()
-                .filter(target -> query.words().stream().allMatch(word -> matches(target, word)))
+                .filter(target -> words.stream().allMatch(word -> matches(target, word)))
                 .map(Target::item)
                 .toList();
+    }
+
+    /**
+     * 화면처럼 띄어 쓴 레벨(예: {@code dl beginner})을 한 단어({@code dlbeginner})로 붙인다.
+     * 앞 단어가 표 기호이고, 뒤 단어가 영문자로 시작하며, 붙인 말이 레벨 단어일 때만 붙인다.
+     * 그래서 {@code dl 12}는 붙이지 않고 지금처럼 두 단어로 찾는다.
+     */
+    private List<String> joinSpacedLevels(List<String> words) {
+        List<String> joined = new ArrayList<>();
+        for (int i = 0; i < words.size(); i++) {
+            String word = words.get(i);
+            String next = i + 1 < words.size() ? words.get(i + 1) : "";
+            if (SYMBOLS.contains(word) && TableLevel.startsWithLetter(next) && levelWords.contains(word + next)) {
+                joined.add(word + next);
+                i++;
+            } else {
+                joined.add(word);
+            }
+        }
+        return joined;
+    }
+
+    private static Set<String> symbols() {
+        Set<String> symbols = new HashSet<>();
+        for (BuiltInTable table : BuiltInTable.values()) {
+            symbols.add(SearchQuery.normalize(table.symbol()));
+        }
+        return Set.copyOf(symbols);
     }
 
     private boolean matches(Target target, String word) {
