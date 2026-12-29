@@ -1,6 +1,6 @@
 # 개발 규칙
 
-bms2mania의 패키지, 브랜치, 커밋, PR 규칙입니다.
+bms2mania의 패키지, 브랜치, 커밋, PR, 주석 규칙입니다.
 
 ---
 
@@ -136,3 +136,10 @@ chore: .gitignore에 samples 폴더 추가
 
 - 레포에는 **직접 만든 작은 BMS와 짧은 비프음 키음**만 올린다.
 - 실제 곡 BMS·키음은 저작물이므로 `samples/` 폴더(`.gitignore` 등록)에서만 사용한다.
+
+---
+
+## 6. 주석 (Javadoc)
+
+- 클래스와 공개 메서드에는 무엇을 하는지 한두 줄로 적는다. `@param`·`@return`은 이름만으로 알기 어려울 때만 쓴다.
+- `gradlew build`는 Javadoc도 만든다. 빠진 주석·태그는 허용하고(`-Xdoclint:all,-missing`), 깨진 `{@link}`나 잘못된 HTML이 있으면 실패한다.
