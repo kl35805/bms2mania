@@ -154,4 +154,6 @@ Windows에서 `gradlew :app:run --args=...`로 실행하면 출력이 Gradle을 
 
 ## 라이선스
 
-추후 결정
+[MIT](LICENSE)
+
+`core/src/main/resources/io/github/kl35805/bms2mania/table/overjoy.json`은 오버조이 난이도표 세 버전(구 오버조이, 오버조이, 제3기 오버조이)의 해시·레벨·제목·아티스트를 합친 데이터입니다. 이 파일은 MIT 라이선스 대상이 아니며, 데이터의 권리는 각 난이도표 제작자에게 있습니다. 출처는 `scripts/merge_overjoy.py`에 적었습니다.
