@@ -65,6 +65,21 @@ class ChartRowTest {
     }
 
     @Test
+    void tableLevelColumnCanCompareSearchedTableFirst() {
+        List<ChartRow> rows = new ArrayList<>(List.of(
+                ChartRow.of(item("a", List.of(new TableLevel(BuiltInTable.SATELLITE, "8"),
+                        new TableLevel(BuiltInTable.DELAYJOY, "-2")))),
+                ChartRow.of(item("b", List.of(new TableLevel(BuiltInTable.SATELLITE, "9"),
+                        new TableLevel(BuiltInTable.DELAYJOY, "BEGINNER"))))));
+
+        rows.sort(ChartRow.tableLevelOrder(List.of(BuiltInTable.DELAYJOY)));
+        assertEquals(List.of("sl9 · dl BEGINNER", "sl8 · dl-2"), rows.stream().map(ChartRow::tableLevel).toList());
+
+        rows.sort(ChartRow.TABLE_LEVEL_ORDER);
+        assertEquals(List.of("sl8 · dl-2", "sl9 · dl BEGINNER"), rows.stream().map(ChartRow::tableLevel).toList());
+    }
+
+    @Test
     void ignoresCaseOfLetters() {
         List<String> titles = new ArrayList<>(List.of("beta", "Alpha", "ALPHA 2", "alpha 10"));
         titles.sort(ChartRow.ORDER);

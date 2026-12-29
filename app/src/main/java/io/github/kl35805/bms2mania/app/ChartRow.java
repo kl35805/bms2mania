@@ -1,10 +1,12 @@
 package io.github.kl35805.bms2mania.app;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 
 import io.github.kl35805.bms2mania.library.LibraryEntry;
 import io.github.kl35805.bms2mania.library.SearchItem;
+import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableLevel;
 
 /**
@@ -28,7 +30,7 @@ record ChartRow(SearchItem item, String title, String artist, String level, Stri
      * 표 순서(sl → st → dy → dl → oj)대로, 표 안에서는 레벨 순서대로다
      * (예: dl BEGINNER → dl-2 → … → dl12 → dl DELAYMASTER). Unlisted는 맨 뒤다.
      */
-    static final Comparator<ChartRow> TABLE_LEVEL_ORDER = ChartRow::compareTableLevels;
+    static final Comparator<ChartRow> TABLE_LEVEL_ORDER = tableLevelOrder(List.of());
 
     ChartRow {
         Objects.requireNonNull(item, "item");
@@ -44,8 +46,13 @@ record ChartRow(SearchItem item, String title, String artist, String level, Stri
         return new ChartRow(item, title, entry.artist(), entry.playLevel(), item.version());
     }
 
-    private static int compareTableLevels(ChartRow a, ChartRow b) {
-        return TableLevel.LIST_ORDER.compare(a.item().levels(), b.item().levels());
+    /**
+     * 정한 표의 레벨을 먼저 비교하는 표 레벨 열의 순서. 검색어에 나온 표를 넘긴다.
+     * 예: {@code dl}로 검색하면 {@code sl9 · dl BEGINNER}가 {@code sl8 · dl-2}보다 먼저다.
+     */
+    static Comparator<ChartRow> tableLevelOrder(List<BuiltInTable> first) {
+        Comparator<List<TableLevel>> levels = TableLevel.listOrder(first);
+        return (a, b) -> levels.compare(a.item().levels(), b.item().levels());
     }
 
     private static int compareNatural(String a, String b) {
