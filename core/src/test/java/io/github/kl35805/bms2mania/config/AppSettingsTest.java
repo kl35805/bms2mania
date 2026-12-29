@@ -74,6 +74,19 @@ class AppSettingsTest {
     }
 
     @Test
+    void clearsFfmpeg() {
+        AppSettings settings = AppSettings.defaults()
+                .withOutputFolder(Path.of("out"))
+                .withFfmpeg(Path.of("tools", "ffmpeg.exe"));
+
+        AppSettings cleared = settings.withoutFfmpeg();
+
+        assertEquals(Optional.empty(), cleared.ffmpeg());
+        assertEquals(settings.outputFolder(), cleared.outputFolder());
+        assertEquals(AppSettings.defaults(), AppSettings.defaults().withoutFfmpeg());
+    }
+
+    @Test
     void changesReturnNewSettings() {
         AppSettings original = AppSettings.defaults();
 
