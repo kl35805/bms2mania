@@ -156,7 +156,7 @@ bms2mania/
 ├── buildSrc/src/main/kotlin/
 │   └── bms2mania.java-conventions.gradle.kts   공통 설정 (JDK 25 toolchain, UTF-8, JUnit, Javadoc 검사)
 ├── core/build.gradle.kts         java-library + 공통 설정, networkTest·ffmpegTest 작업
-└── app/build.gradle.kts          application + JavaFX 플러그인 + 공통 설정, core 의존
+└── app/build.gradle.kts          application + JavaFX 플러그인 + 공통 설정, core 의존, 배포 zip 작업
 ```
 
 - 공통 설정은 루트 `subprojects {}` 대신 **컨벤션 플러그인**(`buildSrc`)으로 공유한다. Gradle 권장 방식이다.
@@ -174,11 +174,17 @@ bms2mania/
 | JSON (난이도표, 캐시, 설정) | Jackson | 3.3.0 | 적용 |
 | 인코딩 판별 | 없음 (JDK `Charset`) | – | 적용 |
 | HTTP | JDK 내장 `HttpClient` | – | 적용 |
-| 오디오 디코딩·인코딩 | ffmpeg (외부 프로그램, 동봉하지 않음) | 9.1에서 확인 | 디코딩 적용 |
+| 오디오 디코딩·인코딩 | ffmpeg (외부 프로그램, 동봉하지 않음) | 9.1에서 확인 | 적용 |
+| 배포 | JDK `jlink` + `jpackage` (Gradle `Exec` 작업) | JDK 25 | 적용 |
 
 - 인코딩 판별은 외부 라이브러리 없이 한다. BMS에 쓰이는 인코딩을 UTF-8, Shift_JIS, EUC-KR 셋으로 좁혀서, 엄격하게 디코딩해 보고 직접 고른다.
 - 캐시(스캔 결과, 난이도표)와 설정은 **JSON 파일**로 저장한다. SQLite는 MVP 규모에 필요하지 않다.
 - "예정" 항목의 버전은 의존성을 추가하는 시점에 확인한다.
+- 배포 zip은 플러그인 없이 JDK 도구로 만든다. `jlinkRuntime` → `jpackageImage` → `jpackageZip` 순서다.
+  - 런타임 모듈: `java.desktop`, `java.net.http`, `java.sql`, `jdk.charsets`, `javafx.controls`(와 그 의존 모듈).
+  - JavaFX는 Maven jar를 그대로 jlink에 넣는다. 런타임 모듈이 되므로 `Unsupported JavaFX configuration` 경고가 없다. 네이티브 DLL은 처음 실행할 때 사용자 폴더의 캐시로 풀린다.
+  - `jdk.charsets`는 Shift_JIS(`windows-31j`)·EUC-KR(`x-windows-949`)에 필요하다. 이름으로 찾는 문자셋이라 jdeps로 잡히지 않아 직접 넣는다. 빠지면 BMS를 읽자마자 실패한다.
+  - 앱 jar(app, core, Jackson)는 앱 폴더에 두고, 실행 파일은 화면용 `bms2mania.exe`와 콘솔용 `bms2mania-cli.exe` 둘이다.
 
 ---
 
