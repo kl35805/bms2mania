@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import io.github.kl35805.bms2mania.library.LibraryEntry;
 import io.github.kl35805.bms2mania.library.SearchItem;
+import io.github.kl35805.bms2mania.table.TableLevel;
 
 /**
  * 검색 목록 한 줄에 보일 글자. JavaFX와 떼어 두어 화면 없이 테스트한다.
@@ -22,6 +23,13 @@ record ChartRow(SearchItem item, String title, String artist, String level, Stri
      */
     static final Comparator<String> ORDER = ChartRow::compareNatural;
 
+    /**
+     * 표 레벨 열의 정렬 순서. 글자가 아니라 표 레벨로 비교한다.
+     * 표 순서(sl → st → dy → dl → oj)대로, 표 안에서는 레벨 순서대로다
+     * (예: dl BEGINNER → dl-2 → … → dl12 → dl DELAYMASTER). Unlisted는 맨 뒤다.
+     */
+    static final Comparator<ChartRow> TABLE_LEVEL_ORDER = ChartRow::compareTableLevels;
+
     ChartRow {
         Objects.requireNonNull(item, "item");
         Objects.requireNonNull(title, "title");
@@ -34,6 +42,10 @@ record ChartRow(SearchItem item, String title, String artist, String level, Stri
         LibraryEntry entry = item.entry();
         String title = entry.title().isBlank() ? entry.path().getFileName().toString() : entry.title();
         return new ChartRow(item, title, entry.artist(), entry.playLevel(), item.version());
+    }
+
+    private static int compareTableLevels(ChartRow a, ChartRow b) {
+        return TableLevel.LIST_ORDER.compare(a.item().levels(), b.item().levels());
     }
 
     private static int compareNatural(String a, String b) {
