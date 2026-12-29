@@ -154,7 +154,7 @@ bms2mania/
 │   ├── libs.versions.toml        버전 카탈로그 (라이브러리·플러그인 버전)
 │   └── wrapper/                  Gradle Wrapper
 ├── buildSrc/src/main/kotlin/
-│   └── bms2mania.java-conventions.gradle.kts   공통 설정 (JDK 25 toolchain, UTF-8, JUnit)
+│   └── bms2mania.java-conventions.gradle.kts   공통 설정 (JDK 25 toolchain, UTF-8, JUnit, Javadoc 검사)
 ├── core/build.gradle.kts         java-library + 공통 설정, networkTest·ffmpegTest 작업
 └── app/build.gradle.kts          application + JavaFX 플러그인 + 공통 설정, core 의존
 ```

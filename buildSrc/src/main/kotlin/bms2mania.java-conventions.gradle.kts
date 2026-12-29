@@ -29,6 +29,22 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
 
+// Javadoc: 빠진 주석·태그(missing)는 허용하고, 깨진 링크나 잘못된 HTML 같은 오류만 막는다
+tasks.withType<Javadoc>().configureEach {
+    options.encoding = "UTF-8"
+    (options as StandardJavadocDocletOptions).apply {
+        docEncoding = "UTF-8"
+        charSet = "UTF-8"
+        addBooleanOption("Xdoclint:all,-missing", true)
+        addBooleanOption("Werror", true)
+    }
+}
+
+// gradlew build(check)에서 Javadoc도 만들어 오류를 잡는다
+tasks.named("check") {
+    dependsOn(tasks.named("javadoc"))
+}
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     testLogging {
