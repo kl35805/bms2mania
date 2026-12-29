@@ -17,7 +17,7 @@
 | 외부 도구 | ffmpeg — **동봉하지 않음**, 사용자가 설치한 경로를 설정에서 지정 |
 | 배포 | Windows zip (jpackage 앱 폴더, 줄인 Java 런타임 포함). 설치 프로그램은 만들지 않음 |
 | 대상 클라이언트 | osu! stable. Ranked/Loved 전용 규칙(로마자 메타데이터 등)은 적용하지 않음 |
-| README | 한국어 작성, 내용 확정 후 영어 번역 추가 |
+| README | 한국어(`README.md`)와 영어(`README.en.md`). 한국어를 먼저 고치고 영어를 맞춘다 |
 | 라이선스 | MIT (`overjoy.json`은 난이도표 데이터라 제외) |
 
 ### 1-1. 설정
