@@ -61,7 +61,7 @@ app\build\install\app\bin\app.bat --chart-only <BMS 파일> <출력 폴더>  # �
 app\build\install\app\bin\app.bat --encoding shift_jis <BMS 파일> <출력 폴더>
 ```
 
-- 난이도 이름(Version)에는 난이도표 레벨을 적습니다. 예: `st12 · dy7`. 어느 표에도 없으면 `Unlisted`입니다.
+- 난이도 이름(Version)에는 난이도표 레벨을 적습니다. 예: `st12 · dy7`, `dl DELAYMASTER`. 어느 표에도 없으면 `Unlisted`입니다.
 - 난이도표는 `~/.bms2mania/tables`에 저장해 두고 씁니다. 저장된 표가 없을 때만 새로 받습니다.
 - `--sync`만 쓰면 표를 받기만 하고, 하나라도 받지 못하면 실패(종료 코드 1)로 끝납니다.
 - ffmpeg는 PATH에 있는 것을 씁니다. 다른 ffmpeg를 쓰려면 `--ffmpeg <ffmpeg.exe 경로>`를 붙입니다. ffmpeg를 찾지 못하면 변환하지 않고 안내를 보여 줍니다.
@@ -100,6 +100,7 @@ app\build\install\app\bin\app.bat --search <검색어...>
 
 - 단어를 여러 개 쓰면 모두 맞는 채보만 찾습니다. 예: `--search big love st3`
 - 표 레벨(`st12`)과 표 기호(`st`)는 정확히 같을 때만 맞습니다. `unlisted`는 어느 표에도 없는 채보입니다.
+- `dl BEGINNER`처럼 띄어 쓴 레벨은 `dl beginner`, `dlbeginner` 둘 다로 찾을 수 있습니다.
 - 대소문자와 전각·반각은 가리지 않습니다.
 - 결과는 앞 20개만 보여 줍니다.
 
@@ -137,7 +138,7 @@ app\build\install\app\bin\app.bat
 - 설정은 `~/.bms2mania/settings.json`에 저장합니다. 파일이 깨졌으면 `settings.broken.json`으로 옮겨 두고 기본값으로 시작합니다.
 - 시작할 때는 저장된 스캔 결과를 보여 줍니다. 폴더를 바꾸면 바로 스캔하고, [다시 스캔]으로 언제든 다시 스캔할 수 있습니다. 바뀐 파일만 다시 읽습니다.
 - 등록한 폴더가 없으면(외장 드라이브를 뺀 경우 등) 건너뛰고, 그 폴더의 채보는 목록에 그대로 둡니다.
-- 검색 규칙은 명령줄 검색과 같습니다. 열 머리글을 누르면 정렬합니다.
+- 검색 규칙은 명령줄 검색과 같습니다. 열 머리글을 누르면 정렬합니다. 표 레벨 열은 표 순서(sl → st → dy → dl → oj)와 레벨 순서(`dl BEGINNER` → `dl-2` → … → `dl12` → `dl DELAYMASTER`)로 정렬합니다. `dl`처럼 검색어에 표가 있으면 그 표의 레벨부터 비교합니다.
 - 스캔 결과는 명령줄과 같은 `~/.bms2mania/library.json`을 씁니다.
 - 목록에서 채보를 고르면 오른쪽에 정보(Version, BPM, 노트 수, 인코딩 등)가 보이고, [변환]으로 음원까지 넣어 변환합니다. 결과는 명령줄 변환과 같습니다.
 - 음원 없이 변환하려면 [채보만 변환]을 켭니다. 이 선택은 저장하지 않습니다.
