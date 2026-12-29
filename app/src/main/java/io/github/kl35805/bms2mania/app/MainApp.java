@@ -23,6 +23,7 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -41,6 +42,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -120,6 +122,7 @@ public class MainApp extends Application {
     private final TextField search = new TextField();
     private final Label count = new Label();
     private final TableView<ChartRow> table = new TableView<>();
+    private final TableColumn<ChartRow, ChartRow> tableLevelColumn = tableLevelColumn();
     private final ObservableList<ChartRow> rows = FXCollections.observableArrayList();
     private final PauseTransition searchDelay = new PauseTransition(SEARCH_DELAY);
     private final Label detailHint = new Label();
@@ -226,7 +229,7 @@ public class MainApp extends Application {
         artist.setPrefWidth(200);
         TableColumn<ChartRow, String> level = column("레벨", ChartRow::level);
         level.setPrefWidth(60);
-        table.getColumns().addAll(List.of(title, artist, level, column("표 레벨", ChartRow::tableLevel)));
+        table.getColumns().addAll(List.of(title, artist, level, tableLevelColumn));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("스캔한 결과를 읽는 중입니다."));
         SortedList<ChartRow> sorted = new SortedList<>(rows);
@@ -237,6 +240,24 @@ public class MainApp extends Application {
         VBox box = new VBox(8, searchRow, table);
         box.setPadding(new Insets(8));
         return box;
+    }
+
+    /**
+     * 표 레벨 열. 글자({@code st6 · dy1})를 보여 주고, 정렬은 표 레벨 순서로 한다.
+     * 검색어에 표가 나오면 그 표의 레벨을 먼저 비교한다({@link #applySearch()}).
+     */
+    private static TableColumn<ChartRow, ChartRow> tableLevelColumn() {
+        TableColumn<ChartRow, ChartRow> column = new TableColumn<>("표 레벨");
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        column.setCellFactory(cells -> new TableCell<>() {
+            @Override
+            protected void updateItem(ChartRow row, boolean empty) {
+                super.updateItem(row, empty);
+                setText(empty || row == null ? null : row.tableLevel());
+            }
+        });
+        column.setComparator(ChartRow.TABLE_LEVEL_ORDER);
+        return column;
     }
 
     private static TableColumn<ChartRow, String> column(String title, Function<ChartRow, String> text) {
@@ -417,6 +438,8 @@ public class MainApp extends Application {
         Optional<Path> selected = Optional.ofNullable(table.getSelectionModel().getSelectedItem())
                 .map(row -> row.item().entry().path());
         List<SearchItem> items = service.search(search.getText());
+        // 표 레벨 열로 정렬했으면 검색한 표의 레벨 순서가 되도록, 목록을 바꾸기 전에 정한다
+        tableLevelColumn.setComparator(ChartRow.tableLevelOrder(service.tables(search.getText())));
         rows.setAll(items.stream().map(ChartRow::of).toList());
         selected.flatMap(path -> table.getItems().stream().filter(row -> row.item().entry().path().equals(path))
                 .findFirst()).ifPresent(row -> {

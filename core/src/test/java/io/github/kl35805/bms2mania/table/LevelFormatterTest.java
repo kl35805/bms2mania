@@ -22,6 +22,15 @@ class LevelFormatterTest {
     }
 
     @Test
+    void wordLevelIsSpacedOnlyInVersion() {
+        List<TableLevel> levels = List.of(
+                new TableLevel(BuiltInTable.STELLA, "7"), new TableLevel(BuiltInTable.DELAYJOY, "BEGINNER"));
+
+        assertEquals("st7 \u00B7 dl BEGINNER", LevelFormatter.version(levels));
+        assertEquals("st7 dlBEGINNER", LevelFormatter.tags(levels));
+    }
+
+    @Test
     void noLevelsIsUnlisted() {
         assertEquals("Unlisted", LevelFormatter.version(List.of()));
         assertEquals("", LevelFormatter.tags(List.of()));
