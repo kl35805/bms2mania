@@ -50,7 +50,7 @@ develop ──●──────●──────●─────●─
    ```
 3. 작업하며 커밋하고 push한다.
 4. develop을 대상으로 PR을 연다. PR 본문에 `Closes #5`를 적는다.
-5. PR을 **Create a merge commit** 방식으로 병합하고, 이슈 브랜치를 삭제한다.
+5. CI(Build)가 통과하면 PR을 **Create a merge commit** 방식으로 병합하고, 이슈 브랜치를 삭제한다.
 6. 마일스톤이 끝나면 develop → main PR을 병합하고 태그를 붙인다.
    ```bash
    git switch main

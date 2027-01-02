@@ -149,6 +149,7 @@ bms2mania/
 
 ```
 bms2mania/
+├── .github/workflows/build.yml   CI (PR·푸시마다 Windows에서 gradlew build)
 ├── settings.gradle.kts           모듈 등록 (core, app)
 ├── gradle/
 │   ├── libs.versions.toml        버전 카탈로그 (라이브러리·플러그인 버전)
