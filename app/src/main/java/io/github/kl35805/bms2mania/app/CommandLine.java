@@ -188,6 +188,7 @@ final class CommandLine {
         printList(out, "분기 선택", result.randomSelections().stream().map(RandomSelection::message).toList());
         printList(out, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());
         printList(out, "채보 경고", result.chartWarnings().stream().map(ChartWarning::message).toList());
+        out.println(ConversionLog.background(result.background()));
         result.audio().ifPresentOrElse(audio -> ConversionLog.audio(audio).forEach(out::println),
                 () -> out.println("음원: 없음 (채보만 변환)"));
         out.println("걸린 시간: " + String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e9) + "초");

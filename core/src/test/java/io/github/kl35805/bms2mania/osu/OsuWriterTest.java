@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -82,6 +83,20 @@ class OsuWriterTest {
         OsuWriter.Result result = OsuWriter.write(chart, "st12 \u00B7 dy7", "st12 dy7");
 
         assertTrue(section(result, "Metadata").containsAll(List.of("Version:st12 \u00B7 dy7", "Tags:st12 dy7")));
+    }
+
+    @Test
+    void writesNoEventWithoutBackground() {
+        assertEquals(List.of(), section(write("#00111:01"), "Events"));
+    }
+
+    @Test
+    void writesBackgroundEvent() {
+        Chart chart = Chart.from(BmsParser.parse("#00111:01"));
+
+        OsuWriter.Result result = OsuWriter.write(chart, "Unlisted", "", Optional.of("bg.png"));
+
+        assertEquals(List.of("0,0,\"bg.png\",0,0"), section(result, "Events"));
     }
 
     // ---- 빨간선 ----

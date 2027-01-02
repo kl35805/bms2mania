@@ -11,6 +11,7 @@ import io.github.kl35805.bms2mania.bms.ParseWarning;
 import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.convert.ConversionService;
+import io.github.kl35805.bms2mania.osu.BackgroundImage;
 
 /**
  * 변환 리포트를 로그 줄로 만든다. {@code #RANDOM} 선택과 경고는 모두 보여 준다.
@@ -36,8 +37,25 @@ final class ConversionLog {
         if (result.parseWarnings().isEmpty() && result.chartWarnings().isEmpty()) {
             lines.add("  경고 없음");
         }
+        lines.add("  " + background(result.background()));
         result.audio().ifPresent(audio -> audio(audio).forEach(line -> lines.add("  " + line)));
         return lines;
+    }
+
+    /** 배경 이미지를 찾은 과정 한 줄. 명령줄 변환도 이 줄을 그대로 쓴다. */
+    static String background(BackgroundImage.Report report) {
+        return "배경: " + switch (report) {
+            case BackgroundImage.Report.None _ -> "없음";
+            case BackgroundImage.Report.Missing m -> "파일을 찾지 못함 (" + String.join(", ", m.names()) + ")";
+            case BackgroundImage.Report.Unreadable u -> "읽지 못함 (" + u.file().getFileName() + ": " + u.reason() + ")";
+            case BackgroundImage.Report.Added a -> added(a);
+        };
+    }
+
+    /** 예: {@code title.bmp (#STAGEFILE, BMP → PNG)} */
+    private static String added(BackgroundImage.Report.Added added) {
+        String how = added.converted() ? ", " + added.format() + " → PNG" : "";
+        return added.file().getFileName() + " (#" + added.header() + how + ")";
     }
 
     /** 음원을 만든 과정. 명령줄 변환도 이 줄을 그대로 쓴다. */

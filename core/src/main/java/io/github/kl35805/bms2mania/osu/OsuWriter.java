@@ -3,6 +3,7 @@ package io.github.kl35805.bms2mania.osu;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
@@ -41,12 +42,23 @@ public final class OsuWriter {
     }
 
     /**
-     * {@code chart}를 .osu 텍스트로 쓴다. 줄바꿈은 stable과 같은 CRLF다.
+     * {@code chart}를 배경 없이 .osu 텍스트로 쓴다. 줄바꿈은 stable과 같은 CRLF다.
      *
      * @param version 난이도 이름 (예: {@code st12 · dy7}, {@code Unlisted})
      * @param tags    검색 태그 (예: {@code st12 dy7}, 없으면 빈 문자열)
      */
     public static Result write(Chart chart, String version, String tags) {
+        return write(chart, version, tags, Optional.empty());
+    }
+
+    /**
+     * {@code chart}를 .osu 텍스트로 쓴다. 줄바꿈은 stable과 같은 CRLF다.
+     *
+     * @param version    난이도 이름 (예: {@code st12 · dy7}, {@code Unlisted})
+     * @param tags       검색 태그 (예: {@code st12 dy7}, 없으면 빈 문자열)
+     * @param background {@code .osz} 안의 배경 이미지 파일 이름 (없으면 빈 값)
+     */
+    public static Result write(Chart chart, String version, String tags, Optional<String> background) {
         List<String> lines = new ArrayList<>();
         List<ChartWarning> warnings = new ArrayList<>();
         TimingPoints timingPoints = TimingPoints.of(chart.timing(), lastMeasure(chart.notes()));
@@ -83,6 +95,7 @@ public final class OsuWriter {
         lines.add("SliderTickRate:1");
         lines.add("");
         lines.add("[Events]");
+        background.ifPresent(name -> lines.add(backgroundEvent(name)));
         lines.add("");
         lines.add("[TimingPoints]");
         lines.addAll(timingPoints.lines());
@@ -93,6 +106,11 @@ public final class OsuWriter {
         }
 
         return new Result(String.join(NEWLINE, lines) + NEWLINE, warnings);
+    }
+
+    /** 배경 이벤트 한 줄: {@code 0,0,"파일 이름",0,0} (시작 시각 0, 위치 보정 없음). */
+    static String backgroundEvent(String name) {
+        return "0,0,\"" + name + "\",0,0";
     }
 
     /** 노트가 있는 마지막 마디 (롱노트는 끝 위치 기준). 노트가 없으면 0. */

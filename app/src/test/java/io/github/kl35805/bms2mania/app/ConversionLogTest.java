@@ -17,20 +17,23 @@ import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.chart.Position;
 import io.github.kl35805.bms2mania.convert.ConversionService;
+import io.github.kl35805.bms2mania.osu.BackgroundImage;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableLevel;
 
 class ConversionLogTest {
+
+    private static final BackgroundImage.Report NO_BACKGROUND = new BackgroundImage.Report.None();
 
     @Test
     void reportsCleanConversion() {
         Path osz = Path.of("out", "a.osz").toAbsolutePath();
         ConversionService.Result result = new ConversionService.Result(osz,
                 List.of(new TableLevel(BuiltInTable.STELLA, "12")), List.of(), List.of(), List.of(), 0,
-                TextEncoding.SHIFT_JIS, true, Optional.empty());
+                TextEncoding.SHIFT_JIS, true, NO_BACKGROUND, Optional.empty());
 
         assertEquals(List.of("변환 완료: " + osz, "  Version: st12", "  인코딩: Shift_JIS (자동 판별)",
-                "  버린 스크래치 노트: 0개", "  경고 없음"), ConversionLog.lines(result));
+                "  버린 스크래치 노트: 0개", "  경고 없음", "  배경: 없음"), ConversionLog.lines(result));
     }
 
     @Test
@@ -39,7 +42,7 @@ class ConversionLogTest {
                 List.of(new ParseWarning(3, "#00111:0", "odd length")),
                 List.of(new ChartWarning(Position.start(2), "stacked")),
                 List.of(new RandomSelection(10, "#RANDOM 2", 1), new RandomSelection(20, "#RANDOM 3", 1)), 5,
-                TextEncoding.EUC_KR, false, Optional.empty());
+                TextEncoding.EUC_KR, false, NO_BACKGROUND, Optional.empty());
 
         List<String> lines = ConversionLog.lines(result);
 
@@ -50,7 +53,22 @@ class ConversionLogTest {
         assertEquals("    " + new RandomSelection(10, "#RANDOM 2", 1).message(), lines.get(5));
         assertEquals("  파싱 경고: 1개", lines.get(7));
         assertEquals("  채보 경고: 1개", lines.get(9));
-        assertEquals(11, lines.size());
+        assertEquals("  배경: 없음", lines.get(11));
+        assertEquals(12, lines.size());
+    }
+
+    @Test
+    void reportsBackground() {
+        Path title = Path.of("song", "title.bmp");
+
+        assertEquals("배경: title.bmp (#STAGEFILE, BMP → PNG)",
+                ConversionLog.background(new BackgroundImage.Report.Added("STAGEFILE", title, "BMP", "bg.png")));
+        assertEquals("배경: back.jpg (#BACKBMP)", ConversionLog.background(
+                new BackgroundImage.Report.Added("BACKBMP", Path.of("back.jpg"), "JPEG", "bg.jpg")));
+        assertEquals("배경: 파일을 찾지 못함 (title.bmp, back.bmp)",
+                ConversionLog.background(new BackgroundImage.Report.Missing(List.of("title.bmp", "back.bmp"))));
+        assertEquals("배경: 읽지 못함 (title.bmp: 이미지 형식이 아님)",
+                ConversionLog.background(new BackgroundImage.Report.Unreadable(title, "이미지 형식이 아님")));
     }
 
     @Test
@@ -70,11 +88,11 @@ class ConversionLogTest {
         SongAudio.Report audio = new SongAudio.Report(10, 5, new TreeMap<>(), 0, Map.of(), 0, 3.0, 8000, 0.0,
                 72_000);
         ConversionService.Result result = new ConversionService.Result(Path.of("a.osz"), List.of(), List.of(),
-                List.of(), List.of(), 0, TextEncoding.UTF_8, true, Optional.of(audio));
+                List.of(), List.of(), 0, TextEncoding.UTF_8, true, NO_BACKGROUND, Optional.of(audio));
 
         List<String> lines = ConversionLog.lines(result);
 
-        assertEquals(List.of("  경고 없음", "  음원: 3.0초, mp3 0.1MB (192kbps)", "  믹싱: 피크 8000, 줄이지 않음",
+        assertEquals(List.of("  경고 없음", "  배경: 없음", "  음원: 3.0초, mp3 0.1MB (192kbps)", "  믹싱: 피크 8000, 줄이지 않음",
                 "  키음: 소리 이벤트 10개, 파일 5개"), lines.subList(4, lines.size()));
     }
 }
