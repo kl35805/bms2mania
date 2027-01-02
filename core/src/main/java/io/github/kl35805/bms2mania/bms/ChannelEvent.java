@@ -8,13 +8,14 @@ import java.util.Objects;
  * <p>
  * {@code #00111:00000001}은 마디 1의 채널 11을 4칸으로 나누고, 4번째 칸(index 3)에 01을 놓는다는 뜻이다.
  * 위치는 실수로 바꾸지 않고 {@code index / size} 분수 그대로 보관해서 반올림 오차를 막는다.
- * 값은 채널에 따라 36진수 또는 16진수(ch03)로 해석한 정수이며, 00(빈 칸)은 이벤트로 만들지 않는다.
+ * 값은 채널에 따라 {@link IdBase}(36진수 또는 62진수) 또는 16진수(ch03)로 해석한 정수이며,
+ * 00(빈 칸)은 이벤트로 만들지 않는다.
  *
  * @param measure 마디 번호 (0~999)
  * @param channel 채널 (2자리, 대문자로 정규화. 예: "11")
  * @param index   마디 안에서의 칸 번호 (0부터)
  * @param size    마디를 나눈 칸 수
- * @param value   오브젝트 값 (1~1295)
+ * @param value   오브젝트 값 (1~3843, 36진수면 1~1295)
  */
 public record ChannelEvent(int measure, String channel, int index, int size, int value) {
 
@@ -34,7 +35,7 @@ public record ChannelEvent(int measure, String channel, int index, int size, int
         if (index < 0 || index >= size) {
             throw new IllegalArgumentException("index out of range: " + index + "/" + size);
         }
-        if (value < 1 || value > Base36.MAX) {
+        if (value < 1 || value > IdBase.BASE62.max()) {
             throw new IllegalArgumentException("value out of range: " + value);
         }
     }

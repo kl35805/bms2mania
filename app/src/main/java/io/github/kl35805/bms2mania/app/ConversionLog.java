@@ -7,7 +7,6 @@ import java.util.Optional;
 
 import io.github.kl35805.bms2mania.audio.Mp3Encoder;
 import io.github.kl35805.bms2mania.audio.SongAudio;
-import io.github.kl35805.bms2mania.bms.Base36;
 import io.github.kl35805.bms2mania.bms.ParseWarning;
 import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
@@ -83,7 +82,7 @@ final class ConversionLog {
         lines.add("믹싱: 피크 " + audio.peak() + ", " + level);
         lines.add("키음: 소리 이벤트 " + audio.events() + "개, 파일 " + audio.files() + "개");
         List<String> missing = new ArrayList<>();
-        audio.missing().forEach((id, name) -> missing.add(Base36.format(id) + " " + name));
+        audio.missing().forEach((id, name) -> missing.add(audio.idBase().format(id) + " " + name));
         list(lines, "못 찾은 키음", missing);
         List<String> failures = new ArrayList<>();
         audio.failures().forEach((file, reason) -> failures.add(file.getFileName() + " (" + reason + ")"));

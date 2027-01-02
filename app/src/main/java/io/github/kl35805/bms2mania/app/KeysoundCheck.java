@@ -19,10 +19,10 @@ import io.github.kl35805.bms2mania.audio.Mixer;
 import io.github.kl35805.bms2mania.audio.Pcm;
 import io.github.kl35805.bms2mania.audio.SoundEvent;
 import io.github.kl35805.bms2mania.audio.WavWriter;
-import io.github.kl35805.bms2mania.bms.Base36;
 import io.github.kl35805.bms2mania.bms.BmsChart;
 import io.github.kl35805.bms2mania.bms.BmsFile;
 import io.github.kl35805.bms2mania.bms.BmsParser;
+import io.github.kl35805.bms2mania.bms.IdBase;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.Chart;
 
@@ -47,10 +47,12 @@ final class KeysoundCheck {
         long start = System.nanoTime();
         List<SoundEvent> events;
         KeysoundFinder.Result found;
+        IdBase idBase;
         try {
             BmsFile detected = BmsFile.read(bms);
             BmsFile file = encoding.map(detected::withEncoding).orElse(detected);
             BmsChart parsed = BmsParser.parse(file.text());
+            idBase = parsed.idBase();
             events = SoundEvent.of(Chart.from(parsed));
             SortedSet<Integer> ids = new TreeSet<>(events.stream().map(SoundEvent::wav).toList());
             found = new KeysoundFinder(bms).find(ids, parsed.wavs());
@@ -67,7 +69,7 @@ final class KeysoundCheck {
         long distinct = found.found().values().stream().distinct().count();
         out.println("찾은 파일: " + distinct + "개 (" + seconds(start) + "초)");
         out.println("못 찾은 파일: " + found.missing().size() + "개");
-        found.missing().forEach((id, name) -> out.println("  " + Base36.format(id) + " " + name));
+        found.missing().forEach((id, name) -> out.println("  " + idBase.format(id) + " " + name));
 
         String version;
         try {

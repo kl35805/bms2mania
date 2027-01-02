@@ -10,6 +10,8 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import io.github.kl35805.bms2mania.bms.BmsChart;
+import io.github.kl35805.bms2mania.bms.IdBase;
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.Note;
 import io.github.kl35805.bms2mania.chart.Position;
@@ -39,13 +41,16 @@ public final class SongAudio {
      * @param peak      줄이기 전 피크 (16비트 기준)
      * @param gainDb    곡 전체를 줄인 정도 (dB, 줄이지 않았으면 0)
      * @param mp3Bytes  mp3 크기 (바이트)
+     * @param idBase    ID를 글자로 적을 때의 진법 ({@code #BASE})
      */
     public record Report(int events, int files, SortedMap<Integer, String> missing, int undefined,
-            Map<Path, String> failures, int skipped, double seconds, int peak, double gainDb, long mp3Bytes) {
+            Map<Path, String> failures, int skipped, double seconds, int peak, double gainDb, long mp3Bytes,
+            IdBase idBase) {
 
         public Report {
             missing = new TreeMap<>(missing);
             failures = Map.copyOf(failures);
+            Objects.requireNonNull(idBase, "idBase");
         }
     }
 
@@ -70,13 +75,13 @@ public final class SongAudio {
      * 음원을 만든다.
      *
      * @param bmsFile BMS 파일 (키음 파일은 이 파일의 폴더를 기준으로 찾는다)
-     * @param wavs    {@code #WAV} 정의 (ID → 파일 이름)
+     * @param parsed  파싱한 BMS ({@code #WAV} 정의와 진법)
      * @param chart   채보
      * @param ffmpeg  디코딩과 인코딩에 쓸 ffmpeg
      * @throws IOException          ffmpeg를 실행할 수 없거나, 폴더를 읽지 못했거나, 인코딩이 실패했을 때
      * @throws InterruptedException 디코딩을 기다리는 중에 중단됐을 때
      */
-    public static Result render(Path bmsFile, Map<Integer, String> wavs, Chart chart, Ffmpeg ffmpeg)
+    public static Result render(Path bmsFile, BmsChart parsed, Chart chart, Ffmpeg ffmpeg)
             throws IOException, InterruptedException {
         try {
             ffmpeg.version();
@@ -85,7 +90,7 @@ public final class SongAudio {
         }
         List<SoundEvent> events = SoundEvent.of(chart);
         SortedSet<Integer> ids = new TreeSet<>(events.stream().map(SoundEvent::wav).toList());
-        KeysoundFinder.Result found = new KeysoundFinder(bmsFile).find(ids, wavs);
+        KeysoundFinder.Result found = new KeysoundFinder(bmsFile).find(ids, parsed.wavs());
         KeysoundLoader.Result loaded = new KeysoundLoader(new FfmpegDecoder(ffmpeg)).load(found.found());
 
         Mixer.Result mixed;
@@ -99,7 +104,7 @@ public final class SongAudio {
 
         int files = (int) found.found().values().stream().distinct().count();
         Report report = new Report(events.size(), files, found.missing(), found.undefined(), loaded.failures(),
-                mixed.skipped(), pcm.seconds(), mixed.peak(), mixed.gainDb(), mp3.length);
+                mixed.skipped(), pcm.seconds(), mixed.peak(), mixed.gainDb(), mp3.length, parsed.idBase());
         return new Result(mp3, report);
     }
 

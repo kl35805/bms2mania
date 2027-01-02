@@ -40,8 +40,13 @@ bme2osu 프로젝트에서 참고하기 위한 두 파일 형식의 구조 정�
 | `#PREVIEW` | 미리듣기 음원. 최근 플레이어가 지원하는 확장 헤더 (**도입한 플레이어 미검증**) | [B6] |
 | `#VOLWAV` | 확장 헤더. 전체 볼륨(%)으로 알려져 있음 (**의미 미검증**) | [B6] |
 | `#LNTYPE` / `#LNOBJ` | 롱노트 방식 (1-4절) | [B2] |
+| `#BASE 62` | 정의 번호와 채널 값을 2자리 62진수(0-9, A-Z, a-z, 대소문자 구분, 0~3843)로 쓴다. 원래 LR2는 지원하지 않고 beatoraja와 OpenLR2(2026-06 추가)가 지원한다. 62가 아닌 값은 무시하고 36진수로 읽는다 | [B11][B12] |
 
-#### 정의형 헤더 (`xx` = 01~ZZ, 2자리 36진수)
+#### 정의형 헤더 (`xx` = 01~ZZ, 2자리 36진수. `#BASE 62`면 01~zz 62진수)
+
+- 36진수는 대소문자를 구분하지 않는다(`0a` = `0A`). 62진수는 구분한다(`0A` = 10, `0a` = 36).
+- 두 플레이어 모두 `#BASE 62` 줄 앞의 정의는 36진수로 읽는다. beatoraja는 헤더 줄마다 그때의 진법을 쓰고 채널 값은 파일 전체를 마지막 진법으로 읽는다. OpenLR2는 파일을 한 번 읽으며 `#BASE 62` 줄부터 정의와 채널 값을 모두 62진수로 읽는다. [B11][B12]
+- ch03(16진수 BPM)과 채널 번호는 진법과 관계없다.
 
 | 헤더 | 의미 | 출처 |
 |---|---|---|
@@ -290,6 +295,8 @@ osu!(stable) 편집기의 File 메뉴 → Import from... 에 .bms/.bme 파일을
 - **[B8]** *BMS Conversions* (BME 채널 ↔ 키 대응): https://thenathannator.github.io/GuitarGame_ChartFormats/Chart-File-Formats/chart-format/Miscellaneous/BMS-Conversions
 - **[B9]** bms-rs 소스 `process/bms.rs` (STOP 단위 변환): https://docs.rs/crate/bms-rs/1.0.0/source/src/chart/process/bms.rs
 - **[B10]** bms-table (난이도표 파서): https://docs.rs/crate/bms-table/0.10.3
+- **[B11]** beatoraja BMS 파서 jbms-parser (`BMSDecoder.java`, `Section.java`): https://github.com/exch-bms2/jbms-parser
+- **[B12]** OpenLR2 (LR2 재작성 소스, `LR2/LR2_bmsload.cpp`, `LR2/En_fileutil.cpp`): https://github.com/GOMazk/OpenLR2
 
 ### osu!
 - **[O1]** osu! wiki, *.osu (file format)*: https://osu.ppy.sh/wiki/osu!_File_Formats/Osu_(file_format)

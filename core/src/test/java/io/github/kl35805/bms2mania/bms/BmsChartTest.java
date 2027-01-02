@@ -18,7 +18,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class BmsChartTest {
 
     private static BmsChart withHeaders(Map<String, String> headers) {
-        return new BmsChart(headers, Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of());
+        return new BmsChart(headers, Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(),
+                IdBase.BASE36);
     }
 
     @Test
@@ -91,10 +92,18 @@ class BmsChartTest {
     @Test
     void measureLengthUsesChannel02OrDefault() {
         BmsChart chart = new BmsChart(Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(3, 0.75), List.of(), List.of(), List.of());
+                Map.of(3, 0.75), List.of(), List.of(), List.of(), IdBase.BASE36);
 
         assertEquals(0.75, chart.measureLength(3));
         assertEquals(BmsChart.DEFAULT_MEASURE_LENGTH, chart.measureLength(4));
+    }
+
+    @Test
+    void lnObjUsesIdBase() {
+        BmsChart chart = new BmsChart(Map.of("LNOBJ", "zz"), Map.of(), Map.of(), Map.of(), Map.of(), List.of(),
+                List.of(), List.of(), IdBase.BASE62);
+
+        assertEquals(OptionalInt.of(3843), chart.lnObj());
     }
 
     @Test
@@ -114,7 +123,8 @@ class BmsChartTest {
     void copiesCollectionsDefensively() {
         List<ChannelEvent> events = new ArrayList<>();
         events.add(new ChannelEvent(1, "11", 0, 1, 1));
-        BmsChart chart = new BmsChart(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), events, List.of(), List.of());
+        BmsChart chart = new BmsChart(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), events, List.of(), List.of(),
+                IdBase.BASE36);
 
         events.clear();
 

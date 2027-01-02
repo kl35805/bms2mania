@@ -174,7 +174,7 @@ public final class ConversionService {
     private static SongAudio.Result render(Path bms, BmsChart parsed, Chart chart, Ffmpeg ffmpeg)
             throws IOException {
         try {
-            return SongAudio.render(bms, parsed.wavs(), chart, ffmpeg);
+            return SongAudio.render(bms, parsed, chart, ffmpeg);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("interrupted while making audio");
