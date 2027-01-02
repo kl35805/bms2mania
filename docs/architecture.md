@@ -103,6 +103,7 @@ bms2mania/
 |---|---|
 | `Launcher` | 실행 시작점. 인자가 있으면 `CommandLine`, 없으면 `MainApp` |
 | `CommandLine` | 명령줄 변환(음원 포함, `--chart-only`, `--ffmpeg`, `--encoding`)·동기화·스캔·검색·키음 확인 |
+| `ConsoleOutput` | 명령줄 출력 스트림. Windows 콘솔이면 코드 페이지를 UTF-8(65001)로 바꿨다가 끝날 때 되돌림(FFM으로 kernel32 호출). 파일·파이프 출력은 그대로 |
 | `KeysoundCheck` | `--keysounds`: 키음 찾기·디코딩 진단 (못 찾은 파일, 시간, 메모리), `--wav`로 합친 음원 저장 |
 | `MainApp` | 메인 창: 화면 배치, 백그라운드 작업, 검색, 인코딩 선택, ffmpeg 검사, 변환, 표 동기화, 로그, 설정 저장 |
 | `SettingsLoader` | 시작할 때 설정 읽기. 깨진 파일 보존, 저장해도 되는지 판단 (JavaFX 없이 테스트) |
