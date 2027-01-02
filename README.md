@@ -132,6 +132,7 @@ gradlew :app:jpackageZip  # 배포 zip (app\build\distributions\)
 - [요구사항](docs/requirements.md)
 - [아키텍처](docs/architecture.md)
 - [개발 규칙](docs/conventions.md)
+- [로드맵](docs/roadmap.md)
 
 ## 라이선스
 

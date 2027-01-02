@@ -134,6 +134,7 @@ Documents (in Korean)
 - [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Development rules](docs/conventions.md)
+- [Roadmap](docs/roadmap.md) (Korean)
 
 ## License
 
