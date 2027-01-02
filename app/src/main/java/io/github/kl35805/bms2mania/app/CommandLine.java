@@ -185,6 +185,7 @@ final class CommandLine {
         out.println("인코딩: " + result.encoding().displayName()
                 + (result.encodingDetected() ? " (자동 판별)" : " (직접 지정)"));
         out.println("버린 스크래치 노트: " + result.droppedScratch() + "개");
+        ConversionLog.spacing(result.spacing()).ifPresent(out::println);
         printList(out, "분기 선택", result.randomSelections().stream().map(RandomSelection::message).toList());
         printList(out, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());
         printList(out, "채보 경고", result.chartWarnings().stream().map(ChartWarning::message).toList());

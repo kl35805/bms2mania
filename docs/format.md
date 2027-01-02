@@ -230,6 +230,12 @@ bme2osu 프로젝트에서 참고하기 위한 두 파일 형식의 구조 정�
   - 쓸 때는 각 레인의 가운데 값 `x = floor((레인 + 0.5) × 512 / 키수)`를 쓴다.
   - 7K: **36, 109, 182, 256, 329, 402, 475**
 - **y**: mania에서는 쓰지 않는다 (기본값 192).
+- **판정 폭** (stable): MAX ±16, 300 ±(64 − 3 × OD), 200 ±(97 − 3 × OD), 100 ±(127 − 3 × OD), 50 ±(151 − 3 × OD) ms. 판정 오차를 정수로 반올림해 `≤`로 비교하므로 실제 폭은 0.5ms 넓다. 예: MAX ±16.5ms [O9]
+- **같은 레인 노트 간격** (stable Auto, OD 8, 데스크탑 실험, 2027-01-02)
+  - 같은 ms 2개: 둘 다 Miss. 같은 ms 7개: 1개만 MAX
+  - 누르는 시각 간격 1ms: 뒤 노트 Miss (일반 노트 → 롱노트 시작도 같음)
+  - 누르는 시각 간격 2ms 이상: 10개 연속도 모두 MAX
+  - 롱노트 끝 → 다음 노트 시작: 0ms, 1ms 간격도 MAX
 
 ### 2-3. osu!mania 스크롤 속도와 STOP
 
@@ -294,3 +300,4 @@ osu!(stable) 편집기의 File 메뉴 → Import from... 에 .bms/.bme 파일을
 - **[O6]** osu! 포럼, 스크롤 속도 변경 공지: https://osu.ppy.sh/forum/p/3465881
 - **[O7]** osu! wiki, *Ranking criteria/osu!mania*: https://osu.ppy.sh/wiki/sr/Ranking_criteria/osu!mania
 - **[O8]** osu! wiki, *Beatmap Editor/Menu*: https://osu.ppy.sh/wiki/Beatmap_Editor/Menu
+- **[O9]** osu! wiki, *Overall difficulty*: https://osu.ppy.sh/wiki/Beatmap/Overall_difficulty

@@ -28,6 +28,7 @@ import io.github.kl35805.bms2mania.bms.ChartHash;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.osu.BackgroundImage;
+import io.github.kl35805.bms2mania.osu.OsuWriter;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableEntry;
 import io.github.kl35805.bms2mania.table.TableIndex;
@@ -74,6 +75,7 @@ class ConversionServiceTest {
         assertTrue(osu.contains("36,192,2000,1,0,0:0:0:0:\r\n")); // 120 BPM에서 마디 1 = 2000ms
         assertTrue(osu.contains("[Events]\r\n\r\n"));
         assertEquals(new BackgroundImage.Report.None(), result.background());
+        assertEquals(new OsuWriter.Spacing(0, 0, 0), result.spacing());
         assertTrue(result.audio().isEmpty());
     }
 

@@ -58,6 +58,7 @@ public final class ConversionService {
      * @param chartWarnings    채보 해석과 {@code .osu} 작성 경고 (위치 순서)
      * @param randomSelections {@code #RANDOM}에서 고른 값 (파일에 나온 순서)
      * @param droppedScratch   버린 스크래치 노트 수
+     * @param spacing          같은 레인에서 너무 가까운 노트를 정리한 결과
      * @param encoding         읽은 인코딩
      * @param encodingDetected 인코딩을 자동 판별했으면 {@code true}, 직접 지정했으면 {@code false}
      * @param background       배경 이미지를 찾은 과정
@@ -65,11 +66,12 @@ public final class ConversionService {
      */
     public record Result(Path osz, List<TableLevel> levels, List<ParseWarning> parseWarnings,
             List<ChartWarning> chartWarnings, List<RandomSelection> randomSelections, int droppedScratch,
-            TextEncoding encoding, boolean encodingDetected, BackgroundImage.Report background,
-            Optional<SongAudio.Report> audio) {
+            OsuWriter.Spacing spacing, TextEncoding encoding, boolean encodingDetected,
+            BackgroundImage.Report background, Optional<SongAudio.Report> audio) {
 
         public Result {
             Objects.requireNonNull(osz);
+            Objects.requireNonNull(spacing);
             Objects.requireNonNull(encoding);
             Objects.requireNonNull(background);
             Objects.requireNonNull(audio);
@@ -165,7 +167,8 @@ public final class ConversionService {
         chartWarnings.sort(Comparator.comparing(ChartWarning::position));
 
         return new Result(osz, levels, parsed.warnings(), chartWarnings, parsed.randomSelections(),
-                chart.droppedScratch(), file.encoding(), file.encodingDetected(), background.report(), audio);
+                chart.droppedScratch(), osu.spacing(), file.encoding(), file.encodingDetected(), background.report(),
+                audio);
     }
 
     private static SongAudio.Result render(Path bms, BmsChart parsed, Chart chart, Ffmpeg ffmpeg)

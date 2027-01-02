@@ -3,6 +3,7 @@ package io.github.kl35805.bms2mania.osu;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import io.github.kl35805.bms2mania.chart.Chart;
@@ -30,11 +31,28 @@ public final class OsuWriter {
      *
      * @param text     .osu 파일 내용
      * @param warnings 작성 중 생긴 경고
+     * @param spacing  같은 레인에서 너무 가까운 노트를 정리한 결과
      */
-    public record Result(String text, List<ChartWarning> warnings) {
+    public record Result(String text, List<ChartWarning> warnings, Spacing spacing) {
 
         public Result {
             warnings = List.copyOf(warnings);
+            Objects.requireNonNull(spacing);
+        }
+    }
+
+    /**
+     * 같은 레인에서 너무 가까운 노트를 정리한 결과 ({@link LaneSpacing}).
+     *
+     * @param shifted  민 노트 수
+     * @param dropped  버린 노트 수
+     * @param maxShift 가장 많이 민 거리(ms)
+     */
+    public record Spacing(int shifted, int dropped, long maxShift) {
+
+        /** 바꾼 노트가 없으면 {@code true}. */
+        public boolean unchanged() {
+            return shifted == 0 && dropped == 0;
         }
     }
 
@@ -101,11 +119,17 @@ public final class OsuWriter {
         lines.addAll(timingPoints.lines());
         lines.add("");
         lines.add("[HitObjects]");
+        List<LaneSpacing.Placed> placed = new ArrayList<>();
         for (Note note : chart.notes()) {
-            lines.add(hitObject(note, timingPoints, warnings));
+            placed.add(place(note, timingPoints, warnings));
+        }
+        LaneSpacing.Result spacing = LaneSpacing.apply(placed);
+        for (LaneSpacing.Placed note : spacing.notes()) {
+            lines.add(hitObject(note));
         }
 
-        return new Result(String.join(NEWLINE, lines) + NEWLINE, warnings);
+        return new Result(String.join(NEWLINE, lines) + NEWLINE, warnings,
+                new Spacing(spacing.shifted(), spacing.dropped(), spacing.maxShift()));
     }
 
     /** 배경 이벤트 한 줄: {@code 0,0,"파일 이름",0,0} (시작 시각 0, 위치 보정 없음). */
@@ -123,21 +147,26 @@ public final class OsuWriter {
         return last;
     }
 
-    /** 노트 한 줄. 정수 ms로 바꾼 롱노트 길이가 0이면 일반 노트로 쓴다. */
-    static String hitObject(Note note, TimingPoints timingPoints, List<ChartWarning> warnings) {
+    /** 노트를 정수 ms로 놓는다. 정수 ms로 바꾼 롱노트 길이가 0이면 일반 노트로 놓는다. */
+    static LaneSpacing.Placed place(Note note, TimingPoints timingPoints, List<ChartWarning> warnings) {
         long time = timingPoints.noteTime(note.position());
-        String head = laneX(note.lane()) + ",192," + time;
         return switch (note) {
-            case Note.Tap tap -> head + ",1,0,0:0:0:0:";
+            case Note.Tap tap -> new LaneSpacing.Placed(tap.lane(), time, time, false);
             case Note.Hold hold -> {
                 long end = timingPoints.noteTime(hold.end());
                 if (end <= time) {
                     warnings.add(new ChartWarning(hold.position(), "길이가 1ms보다 짧은 롱노트 (일반 노트로 처리)"));
-                    yield head + ",1,0,0:0:0:0:";
+                    yield new LaneSpacing.Placed(hold.lane(), time, time, false);
                 }
-                yield head + ",128,0," + end + ":0:0:0:0:";
+                yield new LaneSpacing.Placed(hold.lane(), time, end, true);
             }
         };
+    }
+
+    /** 노트 한 줄. */
+    static String hitObject(LaneSpacing.Placed note) {
+        String head = laneX(note.lane()) + ",192," + note.time();
+        return note.hold() ? head + ",128,0," + note.end() + ":0:0:0:0:" : head + ",1,0,0:0:0:0:";
     }
 
     /** 레인 가운데의 x 좌표: {@code floor((레인 + 0.5) × 512 / 7)}. */
