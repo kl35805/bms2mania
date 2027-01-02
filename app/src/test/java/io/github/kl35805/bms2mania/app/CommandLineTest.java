@@ -495,7 +495,7 @@ class CommandLineTest {
         Path bms = Files.writeString(dir.resolve("chart.bms"), "#00111:01");
         Path file = Files.writeString(dir.resolve("not-a-folder"), "");
 
-        assertEquals(CommandLine.FAILED, run(dir, bms.toString(), file.toString()));
-        assertTrue(err().startsWith("변환 실패:"));
+        assertEquals(CommandLine.FAILED, run(dir, "--chart-only", bms.toString(), file.toString()));
+        assertTrue(err().startsWith("변환 실패:"), err());
     }
 }
