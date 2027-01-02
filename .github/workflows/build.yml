@@ -35,5 +35,6 @@ jobs:
 
       # ffmpeg·network 태그 테스트는 build에서 빠진다
       # --continue: 한 모듈이 실패해도 나머지 모듈 테스트까지 돌려 실패를 한 번에 보여 준다
+      # --no-daemon: 빌드가 끝나면 Gradle을 종료해, 캐시 저장 때 파일 잠금이 남지 않게 한다
       - name: Build
-        run: ./gradlew build --continue
+        run: ./gradlew build --continue --no-daemon
