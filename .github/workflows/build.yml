@@ -34,5 +34,6 @@ jobs:
           cache: gradle
 
       # ffmpeg·network 태그 테스트는 build에서 빠진다
+      # --continue: 한 모듈이 실패해도 나머지 모듈 테스트까지 돌려 실패를 한 번에 보여 준다
       - name: Build
-        run: ./gradlew build
+        run: ./gradlew build --continue
