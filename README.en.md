@@ -1,5 +1,7 @@
 # bms2mania
 
+[![Build](https://github.com/kl35805/bms2mania/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/kl35805/bms2mania/actions/workflows/build.yml)
+
 [한국어](README.md) | English
 
 A Windows program that converts 7-key BMS charts into osu!mania 7K beatmaps (`.osz`). It mixes all keysounds into a single audio track and writes difficulty table levels into the difficulty name.
@@ -114,6 +116,8 @@ bms2mania-cli.exe --keysounds --wav <WAV file to save> <BMS file>
 ## Development
 
 Requires JDK 25. The Gradle Wrapper is used, so you don't need to install Gradle.
+
+GitHub Actions runs `gradlew build` on Windows for every PR and every push to `develop` and `main`.
 
 ```bash
 gradlew build             # build + tests + Javadoc check

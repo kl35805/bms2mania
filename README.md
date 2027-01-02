@@ -1,5 +1,7 @@
 # bms2mania
 
+[![Build](https://github.com/kl35805/bms2mania/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/kl35805/bms2mania/actions/workflows/build.yml)
+
 한국어 | [English](README.en.md)
 
 7키 BMS 채보를 osu!mania 7K 비트맵(`.osz`)으로 변환하는 Windows 프로그램입니다. 키음을 하나의 음원으로 합치고, 난이도표 레벨을 난이도 이름에 적어 줍니다.
@@ -112,6 +114,8 @@ bms2mania-cli.exe --keysounds --wav <저장할 WAV 파일> <BMS 파일>
 ## 개발
 
 JDK 25가 필요합니다. Gradle Wrapper를 쓰므로 Gradle은 따로 설치하지 않아도 됩니다.
+
+PR과 `develop`·`main` 푸시마다 GitHub Actions가 Windows에서 `gradlew build`를 실행합니다.
 
 ```bash
 gradlew build             # 빌드 + 테스트 + Javadoc 검사

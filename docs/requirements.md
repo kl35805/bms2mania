@@ -206,6 +206,7 @@
 - 실제 곡의 BMS·키음은 저작물이므로 레포에 올리지 않는다. `.gitignore`에 등록한 로컬 폴더에서만 사용한다.
 - 실제 ffmpeg가 필요한 테스트는 `@Tag("ffmpeg")`로 분리한다. `gradlew build`에서는 빠지고 `gradlew ffmpegTest`로만 실행한다. ffmpeg는 PATH에서 찾고, `-Pffmpeg=<경로>`로 바꿀 수 있다.
 - 실제 난이도표 사이트에 접속하는 테스트는 `@Tag("network")`로 분리한다. `gradlew build`에서는 빠지고 `gradlew networkTest`로만 실행한다.
+- CI: PR과 `develop`·`main` 푸시마다 GitHub Actions(`.github/workflows/build.yml`)가 Windows에서 `gradlew build`를 실행한다. ffmpeg·network 테스트는 CI에서 실행하지 않는다.
 
 ---
 
