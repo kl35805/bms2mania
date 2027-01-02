@@ -57,7 +57,7 @@ bms2mania/
 
 | 패키지 | 책임 | 주요 클래스 |
 |---|---|---|
-| `bms` | BMS 파일 읽기: 원본 바이트로 해시 계산, 인코딩 판별, 헤더·채널 파싱 | `BmsFile`(바이트·해시·인코딩), `ChartHash`(MD5·SHA-256), `EncodingDetector`(UTF-8·Shift_JIS·EUC-KR), `TextEncoding`(지원 인코딩, 이름으로 찾기), `RandomResolver`(`#RANDOM` 분기), `BmsParser`, `BmsChart`(파일 내용 그대로), `ResourceFinder`(BMS에 적힌 파일 찾기: 대소문자 무시, 확장자 대체) |
+| `bms` | BMS 파일 읽기: 원본 바이트로 해시 계산, 인코딩 판별, 헤더·채널 파싱 | `BmsFile`(바이트·해시·인코딩), `ChartHash`(MD5·SHA-256), `EncodingDetector`(UTF-8·Shift_JIS·EUC-KR), `TextEncoding`(지원 인코딩, 이름으로 찾기), `RandomResolver`(`#RANDOM` 분기), `BmsParser`, `BmsChart`(파일 내용 그대로), `ResourceFinder`(BMS에 적힌 파일 찾기: 대소문자 무시, 확장자 대체), `IdBase`(정의 번호 진법: 36진수, `#BASE 62`) |
 | `chart` | BMS를 형식 중립적인 채보 모델로 해석 | `TimingEngine`(BPM·마디 길이·STOP → `Timing`), `Timing`(위치 → ms), `NoteExtractor`(레인·롱노트), `Note`, `Sound`(BGM·버린 스크래치처럼 노트가 아닌 소리), `Position`(마디 + 분수 위치), `Chart`(메타데이터·타이밍·노트·소리) |
 | `osu` | osu 출력 | `OsuWriter`(.osu 텍스트), `TimingPoints`(빨간선·노트 시각), `OszWriter`(.osz 묶기), `OszNames`(파일 이름), `Hitsounds`(기본 타격음을 끄는 무음 샘플), `BackgroundImage`(배경 이미지 찾기·PNG 변환), `LaneSpacing`(같은 레인에서 너무 가까운 노트 정리) |
 | `audio` | 키음을 합쳐 단일 음원 생성 | `Ffmpeg`(실행 파일·프로세스), `AudioDecoder`(디코딩 인터페이스), `FfmpegDecoder`(묶음 디코딩·채널 맞추기), `Pcm`(44.1kHz 16비트 스테레오), `SoundEvent`(소리가 시작하는 프레임), `KeysoundFinder`(`#WAV` 파일 찾기), `KeysoundLoader`(동시 디코딩·실패 모으기), `Mixer`(배치·choke·정규화), `WavWriter`(WAV 저장), `Mp3Encoder`(mp3 192kbps), `TempFolder`(ffmpeg와 주고받는 임시 폴더), `SongAudio`(채보 하나의 음원 만들기) |
