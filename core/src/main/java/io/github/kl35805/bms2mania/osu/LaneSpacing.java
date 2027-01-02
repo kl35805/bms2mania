@@ -18,7 +18,8 @@ import java.util.List;
  * </ul>
  * 그래서 레인마다 시각 순서로 보면서, 노트 시작을 앞 노트 시작 +
  * {@value #MIN_GAP}ms 이상, 앞 롱노트 끝 이후로 민다. 롱노트는 끝도 같은 만큼
- * 민다. {@value #MAX_SHIFT}ms(MAX 판정 폭)보다 더 밀어야 하는 노트는 버린다.
+ * 민다. {@value #MAX_SHIFT}ms보다 더 밀어야 하는 노트는 버린다. stable의 MAX 판정은
+ * ±16.5ms이고 노트 시각은 정수 ms라서, 판정 안에 드는 가장 큰 거리가 16ms다.
  * <p>
  * 고칠 노트가 없으면 받은 목록을 그대로 돌려준다. 그래서 문제없던 채보의 출력은
  * 바뀌지 않는다.
@@ -28,7 +29,7 @@ final class LaneSpacing {
     /** 같은 레인에서 누르는 시각 사이의 최소 간격(ms). */
     static final long MIN_GAP = 2;
 
-    /** 노트를 밀 수 있는 최대 거리(ms). osu!mania MAX 판정 폭과 같다. */
+    /** 노트를 밀 수 있는 최대 거리(ms). MAX 판정(±16.5ms) 안에 드는 가장 큰 정수다. */
     static final long MAX_SHIFT = 16;
 
     /**
