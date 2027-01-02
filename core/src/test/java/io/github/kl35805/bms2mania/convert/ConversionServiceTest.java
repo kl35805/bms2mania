@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,8 @@ import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import javax.imageio.ImageIO;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,6 +27,7 @@ import io.github.kl35805.bms2mania.audio.Ffmpeg;
 import io.github.kl35805.bms2mania.bms.ChartHash;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
+import io.github.kl35805.bms2mania.osu.BackgroundImage;
 import io.github.kl35805.bms2mania.table.BuiltInTable;
 import io.github.kl35805.bms2mania.table.TableEntry;
 import io.github.kl35805.bms2mania.table.TableIndex;
@@ -68,7 +72,24 @@ class ConversionServiceTest {
         assertTrue(osu.contains("Version:Unlisted\r\nSource:\r\nTags:\r\n"));
         assertEquals(List.of(), result.levels());
         assertTrue(osu.contains("36,192,2000,1,0,0:0:0:0:\r\n")); // 120 BPM에서 마디 1 = 2000ms
+        assertTrue(osu.contains("[Events]\r\n\r\n"));
+        assertEquals(new BackgroundImage.Report.None(), result.background());
         assertTrue(result.audio().isEmpty());
+    }
+
+    @Test
+    void chartOnlyAddsBackgroundImage(@TempDir Path dir) throws IOException {
+        Path bms = bms(dir, "#TITLE Moon", "#ARTIST Artist", "#STAGEFILE title.bmp", "#00111:01");
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "bmp", dir.resolve("title.bmp").toFile());
+
+        ConversionService.Result result = ConversionService.convertChartOnly(bms, dir.resolve("out"), NO_TABLES);
+
+        Map<String, String> files = read(result.osz());
+        String osuName = "Artist - Moon (bms2mania) [Unlisted].osu";
+        assertEquals(List.of(osuName, "bg.png"), List.copyOf(files.keySet()));
+        assertTrue(files.get(osuName).contains("[Events]\r\n0,0,\"bg.png\",0,0\r\n"));
+        assertEquals(new BackgroundImage.Report.Added("STAGEFILE", dir.resolve("title.bmp"), "BMP", "bg.png"),
+                result.background());
     }
 
     @Test

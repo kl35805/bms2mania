@@ -105,7 +105,7 @@ class CommandLineTest {
         assertTrue(out().contains("분기 선택: 1개\n  3행: #RANDOM 2 → 1\n"));
         assertTrue(out().contains("파싱 경고: 1개"));
         assertTrue(out().contains("채보 경고: 0개"));
-        assertTrue(out().contains("음원: 없음 (채보만 변환)\n"));
+        assertTrue(out().contains("배경: 없음\n음원: 없음 (채보만 변환)\n"));
     }
 
     @Test

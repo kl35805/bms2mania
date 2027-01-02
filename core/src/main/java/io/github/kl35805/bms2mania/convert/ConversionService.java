@@ -20,6 +20,7 @@ import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
 import io.github.kl35805.bms2mania.chart.Chart;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
+import io.github.kl35805.bms2mania.osu.BackgroundImage;
 import io.github.kl35805.bms2mania.osu.Hitsounds;
 import io.github.kl35805.bms2mania.osu.OsuWriter;
 import io.github.kl35805.bms2mania.osu.OszNames;
@@ -38,7 +39,10 @@ import io.github.kl35805.bms2mania.table.TableLevel;
  * ({@link SongAudio}, {@link Hitsounds}). 음원은 반드시 변환하는 BMS 파일로 만든다.
  * 같은 곡의 다른 난이도와 음원을 공유하면 난이도마다 BPM 변화가 달라 싱크가 어긋날 수 있다.
  * <p>
- * "채보만 변환"은 {@code .osu}만 넣는다. 음원이 없어도 osu! stable에서 플레이할 수 있다.
+ * "채보만 변환"은 음원 없이 {@code .osu}와 배경 이미지만 넣는다.
+ * 음원이 없어도 osu! stable에서 플레이할 수 있다.
+ * <p>
+ * 배경 이미지는 두 방식 모두 넣는다({@link BackgroundImage}). 찾지 못하면 배경 없이 변환한다.
  */
 public final class ConversionService {
 
@@ -56,15 +60,18 @@ public final class ConversionService {
      * @param droppedScratch   버린 스크래치 노트 수
      * @param encoding         읽은 인코딩
      * @param encodingDetected 인코딩을 자동 판별했으면 {@code true}, 직접 지정했으면 {@code false}
+     * @param background       배경 이미지를 찾은 과정
      * @param audio            음원을 만든 과정 (채보만 변환했으면 빈 값)
      */
     public record Result(Path osz, List<TableLevel> levels, List<ParseWarning> parseWarnings,
             List<ChartWarning> chartWarnings, List<RandomSelection> randomSelections, int droppedScratch,
-            TextEncoding encoding, boolean encodingDetected, Optional<SongAudio.Report> audio) {
+            TextEncoding encoding, boolean encodingDetected, BackgroundImage.Report background,
+            Optional<SongAudio.Report> audio) {
 
         public Result {
             Objects.requireNonNull(osz);
             Objects.requireNonNull(encoding);
+            Objects.requireNonNull(background);
             Objects.requireNonNull(audio);
             levels = List.copyOf(levels);
             parseWarnings = List.copyOf(parseWarnings);
@@ -132,13 +139,16 @@ public final class ConversionService {
         Chart chart = Chart.from(parsed);
         List<TableLevel> levels = tables.levels(file.hash());
         String version = LevelFormatter.version(levels);
-        OsuWriter.Result osu = OsuWriter.write(chart, version, LevelFormatter.tags(levels));
+        BackgroundImage.Result background = BackgroundImage.load(bms, parsed);
+        OsuWriter.Result osu = OsuWriter.write(chart, version, LevelFormatter.tags(levels),
+                background.entry().map(OszWriter.Entry::name));
 
         String osuName = OszNames.osuFileName(chart.artist(), chart.title(), version);
         Path osz = outputDir.resolve(OszNames.oszFileName(chart.artist(), chart.title(), version, file.hash()));
 
         List<OszWriter.Entry> entries = new ArrayList<>();
         entries.add(OszWriter.Entry.text(osuName, osu.text()));
+        background.entry().ifPresent(entries::add);
         Optional<SongAudio.Report> audio = Optional.empty();
         if (ffmpeg.isPresent()) {
             SongAudio.Result song = render(bms, parsed, chart, ffmpeg.get());
@@ -155,7 +165,7 @@ public final class ConversionService {
         chartWarnings.sort(Comparator.comparing(ChartWarning::position));
 
         return new Result(osz, levels, parsed.warnings(), chartWarnings, parsed.randomSelections(),
-                chart.droppedScratch(), file.encoding(), file.encodingDetected(), audio);
+                chart.droppedScratch(), file.encoding(), file.encodingDetected(), background.report(), audio);
     }
 
     private static SongAudio.Result render(Path bms, BmsChart parsed, Chart chart, Ffmpeg ffmpeg)
