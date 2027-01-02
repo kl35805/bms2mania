@@ -1,6 +1,7 @@
 package io.github.kl35805.bms2mania.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
 import io.github.kl35805.bms2mania.audio.SongAudio;
+import io.github.kl35805.bms2mania.bms.IdBase;
 import io.github.kl35805.bms2mania.bms.ParseWarning;
 import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.bms.TextEncoding;
@@ -102,7 +104,7 @@ class ConversionLogTest {
         SongAudio.Report audio = new SongAudio.Report(4898, 1256, new TreeMap<>(Map.of(10, "kick.wav")), 1,
                 Map.of(Path.of("sound", "broken.ogg"), "ffmpeg failed (exit 1): Invalid data"), 3,
                 127.54,
-                69977, -6.56, 3_145_728);
+                69977, -6.56, 3_145_728, IdBase.BASE36);
 
         assertEquals(List.of("음원: 127.5초, mp3 3.0MB (192kbps)", "믹싱: 피크 69977, -6.6dB 줄임",
                 "키음: 소리 이벤트 4898개, 파일 1256개", "못 찾은 키음: 1개", "  0A kick.wav",
@@ -111,9 +113,18 @@ class ConversionLogTest {
     }
 
     @Test
+    void writesMissingKeysoundIdInBase62() {
+        SongAudio.Report audio = new SongAudio.Report(1, 0, new TreeMap<>(Map.of(36, "low.wav")), 0, Map.of(),
+                0,
+                1.0, 0, 0.0, 1024, IdBase.BASE62);
+
+        assertTrue(ConversionLog.audio(audio).contains("  0a low.wav"));
+    }
+
+    @Test
     void audioWithoutProblemsIsShort() {
         SongAudio.Report audio = new SongAudio.Report(10, 5, new TreeMap<>(), 0, Map.of(), 0, 3.0, 8000, 0.0,
-                72_000);
+                72_000, IdBase.BASE36);
         ConversionService.Result result = new ConversionService.Result(Path.of("a.osz"), List.of(), List.of(),
                 List.of(), List.of(), 0, NO_SPACING, TextEncoding.UTF_8, true, NO_BACKGROUND,
                 Optional.of(audio));
