@@ -21,10 +21,10 @@ class LibraryCacheTest {
     private static Library library(Path dir) {
         Path root = dir.resolve("[うまるつふり] 黒鳶～こくえん～");
         LibraryEntry seven = new LibraryEntry(root.resolve("薄雲.bme"), ChartHash.of(new byte[] { 1 }),
-                "薄雲 [六角形的+]", "薄荷堂 龍", "24", true,
+                "薄雲 [六角形的+]", "薄荷堂 龍", true,
                 List.of(new RandomSelection(2009, "#RANDOM 21", 1), new RandomSelection(2157, "#random 7", 1)));
         LibraryEntry five = new LibraryEntry(root.resolve("five.bms"), ChartHash.of(new byte[] { 2 }),
-                "", "", "", false, List.of());
+                "", "", false, List.of());
         return new Library(List.of(root, dir.resolve("노래")),
                 List.of(new LibraryFile(seven, 95965, 1_780_000_000_123L), new LibraryFile(five, 0, 0)));
     }
@@ -66,6 +66,20 @@ class LibraryCacheTest {
         try (var files = Files.list(dir)) {
             assertEquals(List.of(cache.file()), files.toList());
         }
+    }
+
+    @Test
+    void readsCacheWithPlayLevel(@TempDir Path dir) throws IOException {
+        // v0.1.0 캐시에는 #PLAYLEVEL(playLevel)이 있다. 지금은 쓰지 않으므로 무시하고 읽는다
+        LibraryCache cache = new LibraryCache(dir.resolve("library.json"));
+        Files.writeString(cache.file(), """
+                {"version":1,"roots":[],"files":[{"path":"a.bms","size":1,"modified":2,"md5":"m","sha256":"s",
+                "title":"Moon","artist":"A","playLevel":"12","sevenKey":true,"randomSelections":[]}]}""");
+
+        LibraryEntry entry = cache.load().files().getFirst().entry();
+
+        assertEquals("Moon", entry.title());
+        assertTrue(entry.sevenKey());
     }
 
     @Test

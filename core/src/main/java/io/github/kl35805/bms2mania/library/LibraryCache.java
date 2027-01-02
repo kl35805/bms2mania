@@ -105,7 +105,6 @@ public final class LibraryCache {
         map.put("sha256", entry.hash().sha256());
         map.put("title", entry.title());
         map.put("artist", entry.artist());
-        map.put("playLevel", entry.playLevel());
         map.put("sevenKey", entry.sevenKey());
         map.put("randomSelections", entry.randomSelections().stream().map(selection -> {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -125,8 +124,7 @@ public final class LibraryCache {
         }
         LibraryEntry entry = new LibraryEntry(path(node.path("path")),
                 new ChartHash(string(node, "md5"), string(node, "sha256")),
-                string(node, "title"), string(node, "artist"), string(node, "playLevel"),
-                bool(node, "sevenKey"), selections);
+                string(node, "title"), string(node, "artist"), bool(node, "sevenKey"), selections);
         return new LibraryFile(entry, number(node, "size"), number(node, "modified"));
     }
 

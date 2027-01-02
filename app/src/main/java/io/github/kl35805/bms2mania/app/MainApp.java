@@ -227,9 +227,7 @@ public class MainApp extends Application {
         title.setPrefWidth(320);
         TableColumn<ChartRow, String> artist = column("아티스트", ChartRow::artist);
         artist.setPrefWidth(200);
-        TableColumn<ChartRow, String> level = column("레벨", ChartRow::level);
-        level.setPrefWidth(60);
-        table.getColumns().addAll(List.of(title, artist, level, tableLevelColumn));
+        table.getColumns().addAll(List.of(title, artist, tableLevelColumn));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("스캔한 결과를 읽는 중입니다."));
         SortedList<ChartRow> sorted = new SortedList<>(rows);

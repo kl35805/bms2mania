@@ -15,10 +15,9 @@ import io.github.kl35805.bms2mania.table.TableLevel;
  * @param item       검색 결과
  * @param title      제목 (비어 있으면 파일 이름)
  * @param artist     아티스트
- * @param level      {@code #PLAYLEVEL}
  * @param tableLevel 표 레벨 (변환했을 때의 Version과 같음)
  */
-record ChartRow(SearchItem item, String title, String artist, String level, String tableLevel) {
+record ChartRow(SearchItem item, String title, String artist, String tableLevel) {
 
     /**
      * 목록 정렬 순서. 숫자 부분은 숫자 크기로 비교하고(st9 → st10 → st12), 영문 대소문자는 가리지 않는다.
@@ -36,14 +35,13 @@ record ChartRow(SearchItem item, String title, String artist, String level, Stri
         Objects.requireNonNull(item, "item");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(artist, "artist");
-        Objects.requireNonNull(level, "level");
         Objects.requireNonNull(tableLevel, "tableLevel");
     }
 
     static ChartRow of(SearchItem item) {
         LibraryEntry entry = item.entry();
         String title = entry.title().isBlank() ? entry.path().getFileName().toString() : entry.title();
-        return new ChartRow(item, title, entry.artist(), entry.playLevel(), item.version());
+        return new ChartRow(item, title, entry.artist(), item.version());
     }
 
     /**

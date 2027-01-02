@@ -17,7 +17,7 @@ class SearchServiceTest {
 
     private static LibraryFile file(String name, String title, String artist, boolean sevenKey) {
         LibraryEntry entry = new LibraryEntry(Path.of("bms", name), ChartHash.of(name.getBytes()), title, artist,
-                "", sevenKey, List.of());
+                sevenKey, List.of());
         return new LibraryFile(entry, 0, 0);
     }
 

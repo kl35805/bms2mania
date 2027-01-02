@@ -16,8 +16,8 @@ import io.github.kl35805.bms2mania.bms.ChartHash;
 class LibraryTest {
 
     private static LibraryFile file(String name, boolean sevenKey) {
-        return new LibraryFile(new LibraryEntry(Path.of(name), ChartHash.of(name.getBytes()), name, "", "",
-                sevenKey, List.of()), 10, 20);
+        return new LibraryFile(new LibraryEntry(Path.of(name), ChartHash.of(name.getBytes()), name, "", sevenKey,
+                List.of()), 10, 20);
     }
 
     @Test
