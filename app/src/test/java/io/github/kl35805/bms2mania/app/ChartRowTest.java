@@ -18,7 +18,7 @@ class ChartRowTest {
 
     private static SearchItem item(String title, List<TableLevel> levels) {
         LibraryEntry entry = new LibraryEntry(Path.of("bms", "黒鳶", "insane.bme"), ChartHash.of(new byte[0]), title,
-                "うまるつふり", "12", true, List.of());
+                "うまるつふり", true, List.of());
         return new SearchItem(entry, levels);
     }
 
@@ -29,7 +29,6 @@ class ChartRowTest {
 
         assertEquals("黒鳶 [INSANE]", row.title());
         assertEquals("うまるつふり", row.artist());
-        assertEquals("12", row.level());
         assertEquals("st3 · dy1", row.tableLevel());
     }
 

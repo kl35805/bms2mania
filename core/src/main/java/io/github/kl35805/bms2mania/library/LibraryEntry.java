@@ -21,19 +21,17 @@ import io.github.kl35805.bms2mania.chart.Chart;
  * @param hash             원본 파일 해시 (난이도표 레벨 조회용)
  * @param title            제목 (부제 포함, {@link Chart#fullTitle} 규칙)
  * @param artist           아티스트
- * @param playLevel        {@code #PLAYLEVEL} (없으면 빈 문자열, 숫자가 아닌 값도 그대로)
  * @param sevenKey         7키 채보인지 ({@link KeyModeDetector})
  * @param randomSelections {@code #RANDOM}에서 고른 값 (변환과 같이 1번 분기)
  */
-public record LibraryEntry(Path path, ChartHash hash, String title, String artist, String playLevel,
-        boolean sevenKey, List<RandomSelection> randomSelections) {
+public record LibraryEntry(Path path, ChartHash hash, String title, String artist, boolean sevenKey,
+        List<RandomSelection> randomSelections) {
 
     public LibraryEntry {
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(hash, "hash");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(artist, "artist");
-        Objects.requireNonNull(playLevel, "playLevel");
         randomSelections = List.copyOf(randomSelections);
     }
 
@@ -48,7 +46,6 @@ public record LibraryEntry(Path path, ChartHash hash, String title, String artis
         return new LibraryEntry(path, file.hash(),
                 Chart.fullTitle(chart.title(), chart.subtitle()),
                 chart.artist().strip(),
-                chart.header("PLAYLEVEL").orElse(""),
                 KeyModeDetector.isSevenKey(chart),
                 chart.randomSelections());
     }

@@ -36,7 +36,6 @@ class LibraryEntryTest {
         assertEquals(PATH, entry.path());
         assertEquals("Moon [ANOTHER]", entry.title());
         assertEquals("A", entry.artist());
-        assertEquals("12", entry.playLevel());
         assertTrue(entry.sevenKey());
         assertEquals(List.of(), entry.randomSelections());
     }
@@ -55,12 +54,6 @@ class LibraryEntryTest {
 
         assertEquals("", entry.title());
         assertEquals("", entry.artist());
-        assertEquals("", entry.playLevel());
-    }
-
-    @Test
-    void keepsNonNumericPlayLevel() {
-        assertEquals("★12", entry("#PLAYLEVEL ★12").playLevel());
     }
 
     @Test
@@ -95,7 +88,7 @@ class LibraryEntryTest {
     @Test
     void randomSelectionsAreCopied() {
         List<RandomSelection> selections = new ArrayList<>();
-        LibraryEntry entry = new LibraryEntry(PATH, ChartHash.of(new byte[0]), "", "", "", true, selections);
+        LibraryEntry entry = new LibraryEntry(PATH, ChartHash.of(new byte[0]), "", "", true, selections);
         selections.add(new RandomSelection(1, "#RANDOM 2", 1));
 
         assertEquals(List.of(), entry.randomSelections());
@@ -107,11 +100,10 @@ class LibraryEntryTest {
     void rejectsNull() {
         ChartHash hash = ChartHash.of(new byte[0]);
 
-        assertThrows(NullPointerException.class, () -> new LibraryEntry(null, hash, "", "", "", true, List.of()));
-        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, null, "", "", "", true, List.of()));
-        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, null, "", "", true, List.of()));
-        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, "", null, "", true, List.of()));
-        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, "", "", null, true, List.of()));
-        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, "", "", "", true, null));
+        assertThrows(NullPointerException.class, () -> new LibraryEntry(null, hash, "", "", true, List.of()));
+        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, null, "", "", true, List.of()));
+        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, null, "", true, List.of()));
+        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, "", null, true, List.of()));
+        assertThrows(NullPointerException.class, () -> new LibraryEntry(PATH, hash, "", "", true, null));
     }
 }
