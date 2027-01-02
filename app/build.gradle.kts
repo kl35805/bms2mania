@@ -49,7 +49,7 @@ val exe = if (System.getProperty("os.name").startsWith("Windows")) ".exe" else "
 val javafxJars = configurations.runtimeClasspath.map { jars -> jars.filter { it.name.startsWith("javafx-") } }
 val otherJars = configurations.runtimeClasspath.map { jars -> jars.filter { !it.name.startsWith("javafx-") } }
 
-val jlinkRuntime by tasks.registering(Exec::class) {
+val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {
     description = "Builds a trimmed Java runtime with JavaFX modules (jlink)."
     group = "distribution"
     inputs.files(javafxJars)
@@ -69,7 +69,7 @@ val jlinkRuntime by tasks.registering(Exec::class) {
     })
 }
 
-val jpackageImage by tasks.registering(Exec::class) {
+val jpackageImage = tasks.register<Exec>("jpackageImage") {
     description = "Builds the application folder with bms2mania and bms2mania-cli launchers (jpackage)."
     group = "distribution"
     dependsOn(jlinkRuntime)
