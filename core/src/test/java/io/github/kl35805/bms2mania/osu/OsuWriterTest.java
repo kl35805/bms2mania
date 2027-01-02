@@ -188,6 +188,28 @@ class OsuWriterTest {
                 result.warnings());
     }
 
+    // ---- 가까운 노트 정리 ----
+
+    @Test
+    void reportsNoSpacingForNormalChart() {
+        OsuWriter.Result result = write("#BPM 120", "#00111:0101", "#00112:01");
+
+        assertEquals(new OsuWriter.Spacing(0, 0, 0), result.spacing());
+    }
+
+    @Test
+    void shiftsNotesCloserThanTwoMilliseconds() {
+        // BPM 60000: 1마디 4ms → 1ms 간격 노트 4개 (4, 5, 6, 7ms) → 4, 6, 8, 10ms
+        OsuWriter.Result result = write("#BPM 60000", "#00111:01010101");
+
+        assertEquals(List.of(
+                "36,192,4,1,0,0:0:0:0:",
+                "36,192,6,1,0,0:0:0:0:",
+                "36,192,8,1,0,0:0:0:0:",
+                "36,192,10,1,0,0:0:0:0:"), section(result, "HitObjects"));
+        assertEquals(new OsuWriter.Spacing(3, 0, 3), result.spacing());
+    }
+
     // ---- 숫자 ----
 
     @Test
