@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import io.github.kl35805.bms2mania.bms.Base36;
 import io.github.kl35805.bms2mania.bms.BmsChart;
 import io.github.kl35805.bms2mania.bms.ChannelEvent;
 
@@ -90,7 +89,8 @@ public final class TimingEngine {
                 case "08" -> {
                     Double bpm = chart.bpms().get(event.value());
                     if (bpm == null) {
-                        warnings.add(new ChartWarning(position, "정의되지 않은 BPM " + Base36.format(event.value())));
+                        String id = chart.idBase().format(event.value());
+                        warnings.add(new ChartWarning(position, "정의되지 않은 BPM " + id));
                     } else {
                         actions.add(new Action(position, EXTENDED_BPM_CHANGE, bpm));
                     }
@@ -98,7 +98,8 @@ public final class TimingEngine {
                 case "09" -> {
                     Double stop = chart.stops().get(event.value());
                     if (stop == null) {
-                        warnings.add(new ChartWarning(position, "정의되지 않은 STOP " + Base36.format(event.value())));
+                        String id = chart.idBase().format(event.value());
+                        warnings.add(new ChartWarning(position, "정의되지 않은 STOP " + id));
                     } else {
                         actions.add(new Action(position, STOP, stop));
                     }

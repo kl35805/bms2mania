@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -86,6 +87,70 @@ class BmsParserTest {
     @Test
     void readsOtherChannelsAsBase36() {
         assertEquals(List.of(new ChannelEvent(1, "09", 0, 1, 35)), parse("#00109:0Z").events());
+    }
+
+    // ---- #BASE 62 ----
+
+    @Test
+    void base36IgnoresCaseOfIds() {
+        BmsChart chart = parse("#WAV0a low.wav", "#WAV0A high.wav", "#00111:0a");
+
+        assertEquals(IdBase.BASE36, chart.idBase());
+        assertEquals(Map.of(10, "high.wav"), chart.wavs());
+        assertEquals(List.of(new ChannelEvent(1, "11", 0, 1, 10)), chart.events());
+    }
+
+    @Test
+    void base62DistinguishesCaseOfIds() {
+        BmsChart chart = parse("#BASE 62", "#WAV0a low.wav", "#WAV0A high.wav", "#BPMzz 240", "#STOP0b 48",
+                "#00111:0a0A", "#00108:zz", "#00109:0b");
+
+        assertEquals(IdBase.BASE62, chart.idBase());
+        assertEquals(Map.of(36, "low.wav", 10, "high.wav"), chart.wavs());
+        assertEquals(Map.of(3843, 240.0), chart.bpms());
+        assertEquals(Map.of(37, 48.0), chart.stops());
+        assertEquals(List.of(
+                new ChannelEvent(1, "11", 0, 2, 36),
+                new ChannelEvent(1, "11", 1, 2, 10),
+                new ChannelEvent(1, "08", 0, 1, 3843),
+                new ChannelEvent(1, "09", 0, 1, 37)), chart.events());
+        assertEquals(List.of(), chart.warnings());
+    }
+
+    @Test
+    void base62AppliesToDefinitionsBeforeBaseLine() {
+        // 정의를 먼저 적고 #BASE 62를 뒤에 둔 채보가 있다
+        BmsChart chart = parse("#WAV0a low.wav", "#LNOBJ zz", "#BASE 62", "#00111:0a");
+
+        assertEquals(Map.of(36, "low.wav"), chart.wavs());
+        assertEquals(OptionalInt.of(3843), chart.lnObj());
+        assertEquals(List.of(new ChannelEvent(1, "11", 0, 1, 36)), chart.events());
+    }
+
+    @Test
+    void base62KeepsChannel03AsHex() {
+        assertEquals(List.of(new ChannelEvent(1, "03", 0, 1, 255)), parse("#BASE 62", "#00103:FF").events());
+    }
+
+    @Test
+    void ignoresBaseInUnselectedRandomBranch() {
+        BmsChart chart = parse("#RANDOM 2", "#IF 2", "#BASE 62", "#ENDIF", "#WAV0a low.wav");
+
+        assertEquals(IdBase.BASE36, chart.idBase());
+        assertEquals(Map.of(10, "low.wav"), chart.wavs());
+    }
+
+    @Test
+    void otherBaseValuesMeanBase36() {
+        assertEquals(IdBase.BASE36, parse("#BASE 36").idBase());
+        assertEquals(IdBase.BASE36, parse("#BASE 16").idBase());
+    }
+
+    @Test
+    void base62WarnsInvalidId() {
+        BmsChart chart = parse("#BASE 62", "#WAV!! x.wav");
+
+        assertEquals("정의 번호가 62진수 2자리가 아님", chart.warnings().getFirst().reason());
     }
 
     @Test

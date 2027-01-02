@@ -76,8 +76,13 @@ class ChannelEventTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = { 0, 1296 })
+    @ValueSource(ints = { 0, 3844 })
     void rejectsValueOutOfRange(int value) {
         assertThrows(IllegalArgumentException.class, () -> new ChannelEvent(1, "11", 0, 1, value));
+    }
+
+    @Test
+    void acceptsBase62Value() {
+        assertEquals(3843, new ChannelEvent(1, "11", 0, 1, 3843).value());
     }
 }
