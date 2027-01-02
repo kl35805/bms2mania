@@ -3,6 +3,7 @@ package io.github.kl35805.bms2mania.app;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import io.github.kl35805.bms2mania.audio.Mp3Encoder;
 import io.github.kl35805.bms2mania.audio.SongAudio;
@@ -12,6 +13,7 @@ import io.github.kl35805.bms2mania.bms.RandomSelection;
 import io.github.kl35805.bms2mania.chart.ChartWarning;
 import io.github.kl35805.bms2mania.convert.ConversionService;
 import io.github.kl35805.bms2mania.osu.BackgroundImage;
+import io.github.kl35805.bms2mania.osu.OsuWriter;
 
 /**
  * 변환 리포트를 로그 줄로 만든다. {@code #RANDOM} 선택과 경고는 모두 보여 준다.
@@ -29,6 +31,7 @@ final class ConversionLog {
         String how = result.encodingDetected() ? " (자동 판별)" : " (직접 지정)";
         lines.add("  인코딩: " + result.encoding().displayName() + how);
         lines.add("  버린 스크래치 노트: " + result.droppedScratch() + "개");
+        spacing(result.spacing()).ifPresent(line -> lines.add("  " + line));
         List<String> details = new ArrayList<>();
         list(details, "분기 선택", result.randomSelections().stream().map(RandomSelection::message).toList());
         list(details, "파싱 경고", result.parseWarnings().stream().map(ParseWarning::message).toList());
@@ -40,6 +43,19 @@ final class ConversionLog {
         lines.add("  " + background(result.background()));
         result.audio().ifPresent(audio -> audio(audio).forEach(line -> lines.add("  " + line)));
         return lines;
+    }
+
+    /**
+     * 같은 레인에서 너무 가까운 노트를 정리한 한 줄. 정리한 노트가 없으면 빈 값.
+     * 명령줄 변환도 이 줄을 그대로 쓴다.
+     * 예: {@code 가까운 노트 정리: 밀기 20973개(최대 16ms), 버림 1023개}
+     */
+    static Optional<String> spacing(OsuWriter.Spacing spacing) {
+        if (spacing.unchanged()) {
+            return Optional.empty();
+        }
+        return Optional.of("가까운 노트 정리: 밀기 " + spacing.shifted() + "개(최대 " + spacing.maxShift() + "ms), 버림 "
+                + spacing.dropped() + "개");
     }
 
     /** 배경 이미지를 찾은 과정 한 줄. 명령줄 변환도 이 줄을 그대로 쓴다. */
