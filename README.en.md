@@ -107,7 +107,7 @@ bms2mania-cli.exe --keysounds --wav <WAV file to save> <BMS file>
 
 - **Difficulty name (Version)**: the table levels, e.g. `st12`, `st12 · dy7`, `dl DELAYMASTER`. Charts in no table get `Unlisted`. The levels are also written to Tags, so you can search `st12` in osu!.
 - **File name**: `Artist - Title [Version].osz`. For `Unlisted`, the first 8 characters of the original file's MD5 are added. Converting the same chart again overwrites the file with the same name.
-- **Chart**: the 7 keys become 7 lanes. Scratch, hidden notes, mines, and BGA are dropped, and the number of dropped scratch notes is reported. `#RANDOM` always takes branch 1.
+- **Chart**: the 7 keys become 7 lanes. Scratch, hidden notes, mines, and BGA are dropped, and the number of dropped scratch notes is reported. Notes closer than 2 ms in the same lane can't be hit in osu!, so they are moved up to 16 ms later, or dropped if that is not enough. `#RANDOM` always takes branch 1.
 - **Audio**: all keysounds of the converted BMS file are mixed into an mp3 (192 kbps). Sounds of dropped scratch notes are included. If the mix is too loud, the whole song is turned down by the same amount.
 - **Hitsounds**: silent samples are included, so pressing keys makes no sound. With "Ignore beatmap hitsounds" on in osu!, your skin's hitsounds play.
 - **Background**: the `#STAGEFILE` image is included, or the `#BACKBMP` image if there is none. PNG and JPG are kept as they are. BMP is converted to PNG because osu! cannot read it. Chart-only conversion includes it too. The small thumbnail in the song select list is downloaded from the osu! server, so converted maps don't have one.
